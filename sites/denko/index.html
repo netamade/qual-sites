@@ -150,10 +150,11 @@
     .fb-status { font-size: .9rem; }
     .correction { margin-top: 12px; display: grid; gap: 10px; justify-items: start; }
     .correction label { font-weight: 700; }
-    .correction textarea {
+    .correction textarea, .answer-draft {
       width: 100%; min-height: 96px; padding: 9px; font: inherit; color: var(--ink);
       background: white; border: 3px solid var(--ink); border-radius: 9px;
     }
+    .answer-draft { min-height: 120px; margin-top: 12px; resize: vertical; }
     .correction p { font-size: .9rem; }
     .gate { display: grid; gap: 12px; justify-items: stretch; margin-top: 14px; }
     .gate > p:first-child {
@@ -446,6 +447,10 @@ document.addEventListener("DOMContentLoaded", async () => {
     return typeof value === "string" && /^\d+$/.test(value.trim()) ? Number(value) : NaN;
   }
 
+  function isDescriptive(question) {
+    return question?.type === "descriptive";
+  }
+
   async function loadData() {
     try {
       const response = await fetch("./data.js", {
@@ -588,6 +593,21 @@ document.addEventListener("DOMContentLoaded", async () => {
       const id = raw?.id;
       if ((typeof id !== "string" && !Number.isSafeInteger(id)) || id === "") return;
       if (questions.has(String(id)) || typeof raw.question !== "string") return;
+      if (raw.type === "descriptive") {
+        questions.set(String(id), {
+          id: String(id), type: "descriptive",
+          field: String(numberOrText(raw.field) ?? ""), fieldName: text(raw.field_name),
+          stem: raw.question, modelAnswer: text(raw.model_answer),
+          acceptableRange: text(raw.acceptable_range), scoring: text(raw.scoring),
+          explanation: {
+            summary: text(raw.explanation?.summary),
+            legal_basis: list(raw.explanation?.legal_basis).filter((entry) => typeof entry === "string")
+          },
+          setTitle: text(setTitle), theme: text(raw.theme),
+          difficulty: numberOrText(raw.difficulty), publishedRate: numberOrText(raw.correct_rate)
+        });
+        return;
+      }
       const options = list(raw.options);
       if (options.length < 2 || !options.every((option) => typeof option === "string")) return;
       const answer = decimalInteger(raw.answer);
@@ -618,6 +638,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   function statementOptions(question) {
+    if (isDescriptive(question) || !Array.isArray(question.options)) return [];
     const options = question.options.map((text) => text.trim().normalize("NFKC"));
     const countOrCombination = /^(?:[0-9一二三四五]+\s*(?:個|つ)|[ア-オa-e](?:\s*(?:と|・|、|及び)\s*[ア-オa-e])*)$/i;
     if (options.every((text) => countOrCombination.test(text))) return [];
@@ -781,15 +802,23 @@ document.addEventListener("DOMContentLoaded", async () => {
     for (const item of items) {
       const question = questions.get(item?.id);
       if (!isObject(item) || !question || seen.has(item.id) || (field && question.field !== field)) return false;
-      if (ichi ? !statementOptions(question).includes(item.option) : item.option != null) return false;
+      if (isDescriptive(question) ? item.option != null
+          : (ichi ? !statementOptions(question).includes(item.option) : item.option != null)) return false;
       seen.add(item.id);
     }
 
     if (result === null) return correct <= position;
-    if (position === items.length || !isObject(result) || typeof result.correct !== "boolean" ||
-        !Array.isArray(result.order)) return false;
+    if (position === items.length || !isObject(result)) return false;
     const item = items[position];
     const question = questions.get(item.id);
+    if (isDescriptive(question)) {
+      if (result.revealed !== true) return false;
+      if (result.correct === undefined) return correct <= position;
+      if (typeof result.correct !== "boolean") return false;
+      const currentCorrect = Number(result.correct);
+      return correct >= currentCorrect && correct - currentCorrect <= position;
+    }
+    if (typeof result.correct !== "boolean" || !Array.isArray(result.order)) return false;
     const choices = ichi ? [true, false] : question.options.map((_, index) => index + 1);
     if (result.order.length !== choices.length) return false;
     const order = new Set(result.order);
@@ -838,8 +867,13 @@ document.addEventListener("DOMContentLoaded", async () => {
       openSession(key, previous);
       return;
     }
-    const eligible = [...questions.values()].filter((question) => !field || field === question.field);
+    const eligible = [...questions.values()].filter((question) => {
+      if (field && field !== question.field) return false;
+      if (!field && isDescriptive(question)) return false;
+      return true;
+    });
     const items = shuffle(eligible).flatMap((question) => {
+      if (isDescriptive(question)) return [{ id: question.id }];
       if (!modes.get(mode).ichi) return [{ id: question.id }];
       const options = statementOptions(question);
       return options.length ? [{ id: question.id, option: shuffle(options)[0] }] : [];
@@ -866,7 +900,11 @@ document.addEventListener("DOMContentLoaded", async () => {
     // 日付変更は日本時間の午前0時。
     let hash = 2166136261;
     for (const letter of CONFIG.storagePrefix + date) hash = Math.imul(hash ^ letter.charCodeAt(0), 16777619);
-    const ids = [...questions.keys()].sort();
+    const ids = [...questions.values()].filter((question) => !isDescriptive(question)).map((question) => question.id).sort();
+    if (!ids.length) {
+      notice(emptyMessage, true);
+      return;
+    }
     const id = ids[(hash >>> 0) % ids.length];
     openSession(key, createSession("daily", "", [{ id }], date));
   }
@@ -1142,6 +1180,35 @@ document.addEventListener("DOMContentLoaded", async () => {
     return box;
   }
 
+  function makeDescriptiveReview(question) {
+    const feedback = node("section", "", "feedback");
+    feedback.setAttribute("aria-label", "模範解答");
+    feedback.tabIndex = -1;
+    feedback.append(node("h3", "模範解答"));
+    if (question.modelAnswer) {
+      feedback.append(node("p", question.modelAnswer, "explanation-text"));
+    }
+    if (question.acceptableRange) {
+      feedback.append(node("h3", "許容範囲"));
+      feedback.append(node("p", question.acceptableRange, "explanation-text"));
+    }
+    if (question.scoring) {
+      feedback.append(node("h3", "採点ポイント"));
+      feedback.append(node("p", question.scoring, "explanation-text"));
+    }
+    if (question.explanation.summary) {
+      feedback.append(node("h3", "解説"));
+      feedback.append(node("p", question.explanation.summary, "explanation-text"));
+    }
+    const legalBasis = list(question.explanation.legal_basis);
+    if (legalBasis.length) {
+      const sources = node("ul");
+      for (const text of legalBasis) sources.append(node("li", text));
+      feedback.append(node("h3", "根拠条文・情報"), sources);
+    }
+    return feedback;
+  }
+
   function renderQuiz(focusHeading = false) {
     const { session } = active;
     const quiz = $("quiz");
@@ -1211,6 +1278,58 @@ document.addEventListener("DOMContentLoaded", async () => {
       const details = node("details", "", "details");
       details.append(node("summary", "元の問題文を確認"), node("p", question.stem, "explanation-text"));
       card.append(details);
+    }
+    if (isDescriptive(question)) {
+      const draft = node("textarea", "", "answer-draft");
+      draft.setAttribute("aria-label", "自分の解答（任意）");
+      draft.placeholder = "自分の解答を書いてから、模範解答を見ることができます（未入力でも進めます）";
+      if (typeof result?.draft === "string") draft.value = result.draft;
+      card.append(draft);
+      if (!result?.revealed) {
+        const actions = node("div", "", "actions");
+        actions.append(button("模範解答を見る", () => {
+          if (session.result?.revealed) return;
+          session.result = { revealed: true, draft: draft.value };
+          storeSession();
+          renderQuiz();
+        }, "btn primary"));
+        card.append(actions);
+      } else {
+        const feedback = makeDescriptiveReview(question);
+        card.append(feedback);
+        const actions = node("div", "", "actions");
+        if (typeof result.correct !== "boolean") {
+          const settle = (correct) => {
+            if (typeof session.result?.correct === "boolean") return;
+            session.result = { revealed: true, draft: draft.value, correct };
+            session.correct += Number(correct);
+            saveAnswer(question.id, correct);
+            storeSession();
+            renderQuiz();
+          };
+          actions.append(
+            button("できた", () => settle(true), "btn primary"),
+            button("できなかった", () => settle(false), "btn")
+          );
+        } else {
+          const mark = $(result.correct ? "correct-mark" : "incorrect-mark").content.cloneNode(true);
+          const verdict = node("h3", "自己評価　" + (result.correct ? "できた" : "できなかった"),
+            "verdict " + (result.correct ? "ok" : "ng"));
+          feedback.prepend(mark, verdict);
+          const label = session.position + 1 === session.items.length ? "結果を見る" : "次の問題へ";
+          actions.append(button(label, () => {
+            session.position++;
+            session.result = null;
+            storeSession();
+            renderQuiz(true);
+          }, "btn primary"));
+          if (!focusHeading) feedback.focus();
+        }
+        card.append(actions);
+      }
+      card.append(makeFeedback(question));
+      if (focusHeading) heading.focus();
+      return;
     }
     const choices = node("div", "", "choices");
     const order = result?.order ?? (item.option == null ? shuffle(question.options.map((_, i) => i + 1)) : [true, false]);

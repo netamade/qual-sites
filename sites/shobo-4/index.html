@@ -5,6 +5,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>消防設備士 第4類 | 書籍連動 練習サイト</title>
+  <meta name="description" content="消防設備士 第4類の書籍連動練習サイトです。書籍と同じ問題で、択一と一問一答の練習ができます。">
+  <link rel="canonical" href="https://sora-lab-443.pages.dev/">
+  <meta property="og:title" content="消防設備士 第4類 | 書籍連動 練習サイト">
+  <meta property="og:description" content="消防設備士 第4類の書籍連動練習サイトです。書籍と同じ問題で、択一と一問一答の練習ができます。">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://sora-lab-443.pages.dev/">
   <!-- Google tag (gtag.js) -->
   <script async src="https://www.googletagmanager.com/gtag/js?id=G-427LYMZPY7"></script>
   <script>
@@ -271,6 +277,8 @@ document.addEventListener("DOMContentLoaded", async () => {
   "bookName": "消防設備士 第4類 オリジナル問題集",
   "bookStatus": "書籍は発刊準備中",
   "storagePrefix": "book:shobo-4:",
+  "public": true,
+  "project": 443,
   "theme": "#913f36",
   "exams": [],
   "scheduleNote": "試験日は都道府県・受験する種類により異なります。",
@@ -309,6 +317,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   "passLine": "筆記は各科目40%以上かつ全体60%以上。実技も60%以上",
   "title": "消防設備士 第4類",
   "examName": "消防設備士試験（第4類）",
+  "amazonUrl": "https://www.amazon.co.jp/dp/9798148142973",
   "tool": "qual-shobo-4"
 };
   const data = await loadData();
@@ -402,6 +411,29 @@ document.addEventListener("DOMContentLoaded", async () => {
     return question?.type === "descriptive";
   }
 
+  // 公開サイトは認証コードを読まず、送らず、401 でも入力画面を出さない。
+  async function loadPublishedQuestions(parsed) {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 3000);
+    try {
+      const apiResponse = await fetch(
+        "https://sq-questions-api.sola-labo.workers.dev/v1/tools/" + encodeURIComponent(fallbackConfig.tool) + "/questions",
+        { credentials: "omit", redirect: "error", signal: controller.signal }
+      );
+      if (apiResponse.ok) {
+        const apiData = await apiResponse.json();
+        if (Array.isArray(apiData?.questions) && apiData.questions.length > 0) {
+          return { ...parsed, questions: apiData.questions };
+        }
+      }
+    } catch {
+      // API の失敗・タイムアウト時は data.js の問題を使う。
+    } finally {
+      clearTimeout(timeout);
+    }
+    return parsed;
+  }
+
   async function loadData() {
     try {
       const response = await fetch("./data.js", {
@@ -418,6 +450,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       if (legacy) source = source.slice(legacy[0].length).replace(/;\s*$/, "");
       const parsed = JSON.parse(source);
       if (!isObject(parsed)) return null;
+      if (fallbackConfig.public === true) return await loadPublishedQuestions(parsed);
       const accessKey = fallbackConfig.storagePrefix + "v1:accessCode";
       let code = "";
       try { code = text(localStorage.getItem(accessKey)); } catch { /* 保存不可でも入力できる。 */ }
@@ -1325,6 +1358,16 @@ document.addEventListener("DOMContentLoaded", async () => {
   $("book-subtitle").textContent = "『" + CONFIG.bookName + "』連動 練習サイト";
   $("book-name").textContent = "『" + CONFIG.bookName + "』";
   $("book-status").textContent = CONFIG.bookStatus;
+  const amazonUrl = text(CONFIG.amazonUrl).trim();
+  if (amazonUrl.startsWith("https://")) {
+    const link = node("a", "Amazonで書籍を見る");
+    link.href = amazonUrl;
+    link.target = "_blank";
+    link.rel = "noopener";
+    const line = node("p");
+    line.append(link);
+    $("book").append(line);
+  }
   $("exam-name").textContent = CONFIG.examName;
   $("pass-line").textContent = CONFIG.passLine ?? "合格基準は未確認";
   for (const [label, url] of CONFIG.sources) {

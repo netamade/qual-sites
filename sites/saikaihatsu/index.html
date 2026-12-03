@@ -271,6 +271,8 @@ document.addEventListener("DOMContentLoaded", async () => {
   "bookName": "再開発プランナー オリジナル問題集",
   "bookStatus": "書籍は発刊準備中",
   "storagePrefix": "book:saikaihatsu:",
+  "public": false,
+  "project": 447,
   "title": "再開発プランナー",
   "examName": "再開発プランナー試験",
   "theme": "#8c6a2f",
@@ -407,6 +409,29 @@ document.addEventListener("DOMContentLoaded", async () => {
     return question?.type === "descriptive";
   }
 
+  // 公開サイトは認証コードを読まず、送らず、401 でも入力画面を出さない。
+  async function loadPublishedQuestions(parsed) {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 3000);
+    try {
+      const apiResponse = await fetch(
+        "https://sq-questions-api.sola-labo.workers.dev/v1/tools/" + encodeURIComponent(fallbackConfig.tool) + "/questions",
+        { credentials: "omit", redirect: "error", signal: controller.signal }
+      );
+      if (apiResponse.ok) {
+        const apiData = await apiResponse.json();
+        if (Array.isArray(apiData?.questions) && apiData.questions.length > 0) {
+          return { ...parsed, questions: apiData.questions };
+        }
+      }
+    } catch {
+      // API の失敗・タイムアウト時は data.js の問題を使う。
+    } finally {
+      clearTimeout(timeout);
+    }
+    return parsed;
+  }
+
   async function loadData() {
     try {
       const response = await fetch("./data.js", {
@@ -423,6 +448,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       if (legacy) source = source.slice(legacy[0].length).replace(/;\s*$/, "");
       const parsed = JSON.parse(source);
       if (!isObject(parsed)) return null;
+      if (fallbackConfig.public === true) return await loadPublishedQuestions(parsed);
       const accessKey = fallbackConfig.storagePrefix + "v1:accessCode";
       let code = "";
       try { code = text(localStorage.getItem(accessKey)); } catch { /* 保存不可でも入力できる。 */ }
@@ -1330,6 +1356,16 @@ document.addEventListener("DOMContentLoaded", async () => {
   $("book-subtitle").textContent = "『" + CONFIG.bookName + "』連動 練習サイト";
   $("book-name").textContent = "『" + CONFIG.bookName + "』";
   $("book-status").textContent = CONFIG.bookStatus;
+  const amazonUrl = text(CONFIG.amazonUrl).trim();
+  if (amazonUrl.startsWith("https://")) {
+    const link = node("a", "Amazonで書籍を見る");
+    link.href = amazonUrl;
+    link.target = "_blank";
+    link.rel = "noopener";
+    const line = node("p");
+    line.append(link);
+    $("book").append(line);
+  }
   $("exam-name").textContent = CONFIG.examName;
   $("pass-line").textContent = CONFIG.passLine ?? "合格基準は未確認";
   for (const [label, url] of CONFIG.sources) {

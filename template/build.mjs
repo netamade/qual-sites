@@ -5,7 +5,7 @@ import { titles } from "./titles.mjs";
 // IndexNow のキー。発注側が指定した文字列を入れる。空のときはキーファイルを出さない。
 const INDEXNOW_KEY = "fad988025e5c01a40fc13dac65866c37";
 // Amazon アソシエイトのトラッキングID。空のときは商品URLに tag を付けない。
-const AMAZON_ASSOCIATE_TAG = "";
+const AMAZON_ASSOCIATE_TAG = "koiketto-22";
 
 const check = process.argv.includes("--check");
 const root = new URL("../", import.meta.url);

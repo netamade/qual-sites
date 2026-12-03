@@ -307,17 +307,43 @@ document.addEventListener("DOMContentLoaded", async () => {
       storage.remove(key);
       return null;
     }
-    return { attempts, correct, lastCorrect };
+    // history は後から足した項目。旧形式（無い・壊れている）でも学習記録自体は読む。
+    const history = Array.isArray(saved.history) && saved.history.length > 0 &&
+      saved.history.every((entry) => typeof entry === "boolean")
+      ? saved.history.slice(-10)
+      : undefined;
+    return history ? { attempts, correct, lastCorrect, history } : { attempts, correct, lastCorrect };
   }
 
   function saveAnswer(id, correct) {
     const old = record(id);
     if (old?.attempts === Number.MAX_SAFE_INTEGER) return;
+    const history = [...(old?.history ?? []), Boolean(correct)].slice(-10);
     storage.write("answer:" + id, {
       attempts: (old?.attempts ?? 0) + 1,
       correct: (old?.correct ?? 0) + Number(correct),
-      lastCorrect: correct
+      lastCorrect: Boolean(correct),
+      history
     });
+    renderScorebar();
+  }
+
+  function renderScorebar() {
+    let answered = 0;
+    let attempts = 0;
+    let correct = 0;
+    let mastered = 0;
+    for (const question of questions.values()) {
+      const answer = record(question.id);
+      if (!answer) continue;
+      answered++;
+      attempts += answer.attempts;
+      correct += answer.correct;
+      mastered += Number(answer.lastCorrect);
+    }
+    $("score-answered").textContent = String(answered);
+    $("score-rate").textContent = attempts ? Math.round(correct / attempts * 100) + "%" : "—";
+    $("score-mastery").textContent = questions.size ? Math.round(mastered / questions.size * 100) + "%" : "—";
   }
 
   function renderStats() {
@@ -344,6 +370,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       ? "習熟度 = 最新解答が正解の問題数 ÷ 収録数"
       : "まだ学習データがありません";
     drawRadar(rows);
+    renderScorebar();
   }
 
   function drawRadar(rows) {
@@ -432,24 +459,52 @@ document.addEventListener("DOMContentLoaded", async () => {
     return "session:" + mode + (field ? ":" + field : "");
   }
 
+  function validQueuedItem(item, field, ichi) {
+    const question = isObject(item) ? questions.get(item.id) : undefined;
+    if (!question || (field && question.field !== field)) return false;
+    if (item.retry != null && item.retry !== true && item.retry !== false) return false;
+    if (isDescriptive(question)) return item.option == null && item.retry !== true;
+    if (ichi) return statementOptions(question).includes(item.option);
+    return item.option == null;
+  }
+
   function validSession(session, mode, field) {
     if (!isObject(session) || session.mode !== mode || session.field !== field) return false;
     // 初版にはバージョンがない。以降は読み取れる形式を明示して扱う。
     if (session.version !== undefined && session.version !== sessionVersion) return false;
     const { items, position, correct, result } = session;
-    if (!Array.isArray(items) || !items.length || items.length > questions.size ||
+    // 再出題は各ID最大2回。日次は1問固定をやめ、同じ日付のあいだだけ続きを許す。
+    if (!Array.isArray(items) || !items.length || items.length > questions.size * 2 ||
         !Number.isSafeInteger(position) || position < 0 || position > items.length ||
         !Number.isSafeInteger(correct) || correct < 0) return false;
-    if (mode === "daily" ? items.length !== 1 || session.date !== localDay() : session.date !== null) return false;
+    if (mode === "daily") {
+      if (session.date !== localDay()) return false;
+    } else if (session.date !== null) return false;
 
-    const seen = new Set();
+    const seen = new Map();
     const ichi = modes.get(mode)?.ichi === true;
+    const choiceOnly = mode === "daily" || mode === "random-choice" || mode === "random-ichi";
     for (const item of items) {
       const question = questions.get(item?.id);
-      if (!isObject(item) || !question || seen.has(item.id) || (field && question.field !== field)) return false;
-      if (isDescriptive(question) ? item.option != null
-          : (ichi ? !statementOptions(question).includes(item.option) : item.option != null)) return false;
-      seen.add(item.id);
+      if (!validQueuedItem(item, field, ichi)) return false;
+      if (choiceOnly && isDescriptive(question)) return false;
+      const count = seen.get(item.id) ?? 0;
+      if (count >= 2) return false;
+      if (count === 0 ? item.retry === true : item.retry !== true) return false;
+      seen.set(item.id, count + 1);
+    }
+    if (session.pendingRetries != null) {
+      if (!Array.isArray(session.pendingRetries) || session.pendingRetries.length > questions.size) return false;
+      const pendingIds = new Set();
+      for (const entry of session.pendingRetries) {
+        if (!isObject(entry) || !isObject(entry.item) || entry.item.retry !== true) return false;
+        if (!Number.isSafeInteger(entry.insertAt) || entry.insertAt < 0) return false;
+        if (!validQueuedItem(entry.item, field, ichi)) return false;
+        const question = questions.get(entry.item.id);
+        if (!question || isDescriptive(question)) return false;
+        if ((seen.get(entry.item.id) ?? 0) !== 1 || pendingIds.has(entry.item.id)) return false;
+        pendingIds.add(entry.item.id);
+      }
     }
 
     if (result === null) return correct <= position;
@@ -503,6 +558,88 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   function createSession(mode, field, items, date = null) {
     return { version: sessionVersion, mode, field, items, date, position: 0, correct: 0, result: null };
+  }
+
+  // 間違えた問題は5問後に1回だけ戻す。5問分がまだ無い日次は、出題しながらその位置を待つ。
+  function scheduleRetry(session, item) {
+    if (item?.retry === true) return;
+    const question = questions.get(item?.id);
+    if (!question || isDescriptive(question)) return;
+    const alreadyQueued = session.items.some((other, index) => index !== session.position && other.id === item.id);
+    const alreadyPending = (session.pendingRetries || []).some((entry) => entry.item.id === item.id);
+    if (alreadyQueued || alreadyPending) return;
+    const retryItem = { id: item.id, retry: true };
+    if (item.option != null) retryItem.option = item.option;
+    const insertAt = session.position + 6;
+    if (session.mode === "daily" && insertAt > session.items.length) {
+      session.pendingRetries = [...(session.pendingRetries || []), { item: retryItem, insertAt }];
+      return;
+    }
+    session.items.splice(Math.min(insertAt, session.items.length), 0, retryItem);
+  }
+
+  function unusedChoiceQuestions(session) {
+    const used = new Set(session.items.map((entry) => entry.id));
+    return [...questions.values()].filter((question) => !isDescriptive(question) && !used.has(question.id));
+  }
+
+  function takeDailyRetry(session, force) {
+    const pending = session.pendingRetries;
+    if (!Array.isArray(pending) || !pending.length) return null;
+    let best = -1;
+    for (let index = 0; index < pending.length; index++) {
+      if (!force && pending[index].insertAt > session.items.length) continue;
+      if (best < 0 || pending[index].insertAt < pending[best].insertAt) best = index;
+    }
+    if (best < 0) return null;
+    const [entry] = pending.splice(best, 1);
+    if (!pending.length) delete session.pendingRetries;
+    return entry.item;
+  }
+
+  function appendDailyQuestion(session) {
+    const retry = takeDailyRetry(session, unusedChoiceQuestions(session).length === 0);
+    if (retry) {
+      session.items.push(retry);
+      return;
+    }
+    const pool = unusedChoiceQuestions(session);
+    if (!pool.length) return;
+    session.items.push({ id: shuffle(pool)[0].id });
+  }
+
+  function hasAnotherQuestion(session) {
+    if (session.position + 1 < session.items.length) return true;
+    if (session.mode !== "daily") return false;
+    return unusedChoiceQuestions(session).length > 0 || Boolean(session.pendingRetries?.length);
+  }
+
+  function advanceSession() {
+    const { session } = active;
+    if (session.position < session.items.length) {
+      session.position++;
+      session.result = null;
+    }
+    if (session.mode === "daily" && session.position >= session.items.length) appendDailyQuestion(session);
+    storeSession();
+    renderQuiz(true);
+  }
+
+  function attemptLabels(saved, question, result) {
+    const settled = Boolean(result) && (!isDescriptive(question) || typeof result.correct === "boolean");
+    const labels = [];
+    if (saved) labels.push((settled ? saved.attempts : saved.attempts + 1) + "回目");
+    labels.push("通算 " + (saved?.attempts ?? 0) + "回中" + (saved?.correct ?? 0) + "回正解");
+    let previous = null;
+    if (saved?.history?.length) {
+      const past = settled ? saved.history.slice(0, -1) : saved.history;
+      if (past.length) previous = past.at(-1);
+    } else if (saved && !settled) {
+      previous = saved.lastCorrect;
+    }
+    if (typeof previous === "boolean") labels.push("前回：" + (previous ? "正解" : "不正解"));
+    if (saved?.history?.length) labels.push("直近 " + saved.history.map((ok) => (ok ? "○" : "×")).join(""));
+    return labels;
   }
 
   function start(mode, field = "") {
@@ -867,11 +1004,18 @@ document.addEventListener("DOMContentLoaded", async () => {
     card.append(heading);
     quiz.replaceChildren(homeButton, card);
     if (session.position >= session.items.length) {
-      card.append(node("p", session.correct + " / " + session.items.length + " 問正解"));
-      if (session.mode !== "daily") {
-        const actions = node("div", "", "actions");
-        actions.append(button("もう一度練習する", () => start(session.mode, session.field), "btn primary"));
+      const actions = node("div", "", "actions");
+      if (session.mode === "daily" && hasAnotherQuestion(session)) {
+        card.append(node("p", session.correct + " / " + session.items.length + " 問正解"));
+        actions.append(button("次の問題へ", advanceSession, "btn primary"));
         card.append(actions);
+      } else {
+        if (session.mode === "daily") card.append(node("p", "今日は全問解きました"));
+        card.append(node("p", session.correct + " / " + session.items.length + " 問正解"));
+        if (session.mode !== "daily") {
+          actions.append(button("もう一度練習する", () => start(session.mode, session.field), "btn primary"));
+          card.append(actions);
+        }
       }
       heading.focus();
       return;
@@ -918,6 +1062,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       }
       meta.append(label);
     }
+    meta.append(...attemptLabels(saved, question, result).map((label) => node("span", label)));
     card.append(progress, meta, node("p", item.option == null ? question.stem : question.options[item.option - 1], "stem"));
     if (item.option != null) {
       const details = node("details", "", "details");
@@ -961,13 +1106,8 @@ document.addEventListener("DOMContentLoaded", async () => {
           const verdict = node("h3", "自己評価　" + (result.correct ? "できた" : "できなかった"),
             "verdict " + (result.correct ? "ok" : "ng"));
           feedback.prepend(mark, verdict);
-          const label = session.position + 1 === session.items.length ? "結果を見る" : "次の問題へ";
-          actions.append(button(label, () => {
-            session.position++;
-            session.result = null;
-            storeSession();
-            renderQuiz(true);
-          }, "btn primary"));
+          const label = hasAnotherQuestion(session) ? "次の問題へ" : "結果を見る";
+          actions.append(button(label, advanceSession, "btn primary"));
           if (!focusHeading) feedback.focus();
         }
         card.append(actions);
@@ -987,6 +1127,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         session.result = { correct, value, order };
         session.correct += Number(correct);
         saveAnswer(question.id, correct);
+        if (!correct) scheduleRetry(session, item);
         storeSession();
         renderQuiz();
       }, "btn choice");
@@ -1001,13 +1142,8 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (result) {
       const feedback = makeExplanation(question, item, result);
       const actions = node("div", "", "actions");
-      const label = session.position + 1 === session.items.length ? "結果を見る" : "次の問題へ";
-      actions.append(button(label, () => {
-        session.position++;
-        session.result = null;
-        storeSession();
-        renderQuiz(true);
-      }, "btn primary"));
+      const label = hasAnotherQuestion(session) ? "次の問題へ" : "結果を見る";
+      actions.append(button(label, advanceSession, "btn primary"));
       card.append(feedback, actions);
       if (!focusHeading) feedback.focus();
     }
@@ -1065,6 +1201,20 @@ document.addEventListener("DOMContentLoaded", async () => {
     showHome();
     $("practice-title").focus();
   });
+  $("nav-top").addEventListener("click", (event) => {
+    event.preventDefault();
+    if (active) showHome();
+    window.scrollTo(0, 0);
+  });
+  for (const id of ["random-choice", "random-ichi", "field-choice", "field-ichi"]) {
+    $("nav-" + id).addEventListener("click", (event) => {
+      event.preventDefault();
+      // 途中で移動してもセッションは消さない。続きからは再開できる。
+      if (active) showHome();
+      openMode(id);
+      if (modes.get(id).field) $("practice").scrollIntoView({ block: "start" });
+    });
+  }
   document.addEventListener("visibilitychange", () => {
     if (!document.hidden && !active) showHome();
   });

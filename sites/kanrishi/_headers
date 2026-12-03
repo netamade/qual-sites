@@ -4,7 +4,7 @@
   Referrer-Policy: no-referrer
   Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=(), display-capture=()
   Cross-Origin-Opener-Policy: same-origin
-  Content-Security-Policy: default-src 'none'; script-src 'sha256-Es8DkBpuYJzfjd9Dwm6TkpZXm2IayO94iYbbSfCcc3c=' 'sha256-eZ1wO/QiI0t30Wrn3yGxaiW7Y2SAoXwjt2A8L5dx5sk=' https://challenges.cloudflare.com https://www.googletagmanager.com; style-src 'sha256-gyv5GbOgb1wL4lKHjXlVbkcDzlyf0ENHJ7gIu1H4ImA='; img-src 'self' data: https://sq-feedback-api.sola-labo.workers.dev https://www.google-analytics.com; connect-src 'self' https://sq-questions-api.sola-labo.workers.dev https://sq-feedback-api.sola-labo.workers.dev https://challenges.cloudflare.com https://www.google-analytics.com https://region1.google-analytics.com; frame-src https://challenges.cloudflare.com; base-uri 'none'; frame-ancestors 'none'; form-action 'none'
+  Content-Security-Policy: default-src 'none'; script-src 'sha256-Es8DkBpuYJzfjd9Dwm6TkpZXm2IayO94iYbbSfCcc3c=' 'sha256-iJr5NC2kFwlqzmxB53dGABhlh0DfxuhzvPd6kP6oQas=' https://challenges.cloudflare.com https://www.googletagmanager.com; style-src 'sha256-MVaH4OKGznou+Gr8oEPHhzaly4jlHQZL+c/4U04GNoQ='; img-src 'self' data: https://sq-feedback-api.sola-labo.workers.dev https://www.google-analytics.com; connect-src 'self' https://sq-questions-api.sola-labo.workers.dev https://sq-feedback-api.sola-labo.workers.dev https://challenges.cloudflare.com https://www.google-analytics.com https://region1.google-analytics.com; frame-src https://challenges.cloudflare.com; base-uri 'none'; frame-ancestors 'none'; form-action 'none'
 
 /data.js
   Content-Type: application/json; charset=utf-8

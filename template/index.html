@@ -31,10 +31,10 @@
     * { box-sizing: border-box; }
     [hidden] { display: none !important; }
     body { margin: 0; background: var(--paper); color: var(--ink); line-height: 1.65; }
-    a { color: var(--ink); text-decoration-color: var(--orange); text-decoration-thickness: 3px; text-underline-offset: .2em; }
+    a { color: var(--ink); text-decoration-color: var(--accent); text-decoration-thickness: 3px; text-underline-offset: .2em; }
     button, select { font: inherit; }
     button { cursor: pointer; }
-    :focus-visible { outline: 3px solid var(--orange); outline-offset: 3px; }
+    :focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
     h1, h2, h3, p { margin: 0; }
     h1, h2, h3 { line-height: 1.3; }
     h2 { font-size: clamp(1.3rem, 3vw, 1.8rem); letter-spacing: -.03em; font-weight: 900; }
@@ -44,7 +44,7 @@
     .top .wrap, .nav, .actions { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
     .top .wrap { min-height: 65px; justify-content: space-between; padding-block: 10px; }
     .brand { font-weight: 900; color: var(--ink); text-decoration: none; }
-    .brand::before { content: ""; display: inline-block; width: 12px; height: 16px; margin-right: 8px; border: 2px solid var(--ink); border-left: 6px solid var(--orange); border-radius: 2px; background: white; vertical-align: -.12em; }
+    .brand::before { content: ""; display: inline-block; width: 12px; height: 16px; margin-right: 8px; border: 2px solid var(--ink); border-left: 6px solid var(--accent); border-radius: 2px; background: white; vertical-align: -.12em; }
     .nav { column-gap: 20px; font-size: .9rem; }
     .nav a { color: var(--ink); font-weight: 700; }
     main { padding-block: 26px 48px; }
@@ -59,7 +59,7 @@
     .hero p { margin-top: 10px; font-weight: 700; }
     .hero .actions { margin-top: 22px; }
     .sticker {
-      display: inline-block; background: var(--orange); color: white; font-weight: 900;
+      display: inline-block; background: var(--accent); color: white; font-weight: 900;
       border: 3px solid var(--ink); border-radius: 999px; padding: 3px 15px;
       box-shadow: 3px 3px 0 var(--ink); transform: rotate(-2deg); margin-bottom: 14px; font-size: .95rem;
     }
@@ -68,7 +68,7 @@
       background: white; border: 2.5px solid var(--ink); border-radius: 999px;
       padding: 4px 13px; font-size: .85rem; font-weight: 800; box-shadow: 3px 3px 0 var(--ink);
     }
-    .badges li::before { content: "✓"; color: var(--orange); font-weight: 900; margin-right: 6px; }
+    .badges li::before { content: "✓"; color: var(--accent); font-weight: 900; margin-right: 6px; }
     .schedule { padding: 16px 19px; border: 3px solid var(--ink); border-radius: 14px; background: white; box-shadow: 5px 5px 0 var(--ink); }
     .schedule p { margin-top: 5px; font-size: .88rem; }
     #exam-status { font-size: clamp(1.24rem, 2.5vw, 1.75rem); }
@@ -98,7 +98,7 @@
     .btn:hover { transform: translate(-1px, -1px); box-shadow: 5px 5px 0 var(--ink); }
     .btn:active { transform: translate(3px, 3px); box-shadow: 1px 1px 0 var(--ink); }
     .btn:disabled { opacity: .55; transform: none; box-shadow: 2px 2px 0 var(--ink); cursor: default; }
-    .primary { background: var(--orange); color: white; border-color: var(--ink); }
+    .primary { background: var(--accent); color: white; border-color: var(--ink); }
     .notice { margin: 12px 0 0; padding: 10px 13px; border: 2.5px solid var(--ink); border-radius: 10px; background: var(--tint); font-weight: 700; }
     .picker { margin-top: 14px; }
     select {
@@ -118,6 +118,11 @@
     .sources { display: flex; flex-wrap: wrap; gap: 2px 16px; padding-left: 20px; }
     .book { background: var(--tint); }
     footer { border-top: 3px solid var(--ink); padding: 18px 0; font-size: .85rem; color: var(--muted); background: white; }
+    .scorebar { background: var(--surface); border-bottom: 3px solid var(--ink); }
+    .scorebar .wrap { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; min-height: 46px; padding-block: 8px; font-weight: 800; }
+    .scorebar strong { font-weight: 900; }
+    .footer-nav { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 0 0 10px; }
+    .footer-nav a { color: var(--ink); font-weight: 800; }
     .quiz { max-width: 790px; margin: auto; }
     .quiz > .btn { background: white; }
     .quiz > .card { margin-top: 12px; }
@@ -126,12 +131,12 @@
     .quiz-meta { display: flex; flex-wrap: wrap; gap: 4px 15px; margin-top: 8px; color: var(--muted); font-size: .88rem; }
     .quiz-meta > span { min-width: 0; overflow-wrap: anywhere; }
     .difficulty-stars { white-space: nowrap; }
-    .difficulty-filled { color: var(--orange); }
+    .difficulty-filled { color: var(--accent); }
     .difficulty-empty { color: #777; }
     .published-rate { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
     .rate-meter { flex: 0 0 64px; width: 64px; height: 8px; overflow: hidden; border-radius: 4px; background: #ddd; }
-    .rate-meter-fill { display: block; height: 100%; background: var(--orange); }
-    progress { width: 100%; height: 12px; accent-color: var(--orange); }
+    .rate-meter-fill { display: block; height: 100%; background: var(--accent); }
+    progress { width: 100%; height: 12px; accent-color: var(--accent); }
     .stem, .explanation-text { white-space: pre-wrap; overflow-wrap: anywhere; }
     .stem { margin: 16px 0; font-size: 1.16rem; font-weight: 800; }
     .choices { display: grid; gap: 11px; }
@@ -192,6 +197,13 @@
       </nav>
     </div>
   </header>
+  <section class="scorebar" id="scorebar" aria-label="成績">
+    <div class="wrap">
+      <span>解いた問題数 <strong id="score-answered">0</strong></span>
+      <span>正答率 <strong id="score-rate">—</strong></span>
+      <span>習熟度 <strong id="score-mastery">—</strong></span>
+    </div>
+  </section>
   <main class="wrap">
     <div id="home">
       <section class="hero" aria-labelledby="site-title">
@@ -254,7 +266,18 @@
     <section class="quiz" id="quiz" aria-label="練習問題" hidden></section>
     <noscript><p class="notice">練習サイトを利用するには JavaScript を有効にしてください。</p></noscript>
   </main>
-  <footer><div class="wrap" id="storage-status" role="status">学習記録はこのブラウザーに保存されます。</div></footer>
+  <footer>
+    <div class="wrap">
+      <nav class="footer-nav" aria-label="練習メニュー">
+        <a href="./" id="nav-top">トップへ</a>
+        <a href="#practice" id="nav-random-choice">ランダム択一</a>
+        <a href="#practice" id="nav-random-ichi">ランダム一問一答</a>
+        <a href="#practice" id="nav-field-choice">分野別択一</a>
+        <a href="#practice" id="nav-field-ichi">分野別一問一答</a>
+      </nav>
+      <div id="storage-status" role="status">学習記録はこのブラウザーに保存されます。</div>
+    </div>
+  </footer>
   <template id="correct-mark">
     <svg class="fb-mark fb-hanamaru" viewBox="0 0 100 100" aria-hidden="true"><path d="M50 6 C72 4 92 22 94 46 C96 71 78 93 53 95 C28 97 7 79 6 54 C5 29 26 8 50 6 Z" fill="none" stroke="#e03a1e" stroke-width="5" stroke-linecap="round"/><path d="M50 18 C66 17 81 30 82 47 C83 65 69 82 52 83 C35 84 19 70 18 53 C17 35 33 19 50 18 Z" fill="none" stroke="#e03a1e" stroke-width="4" stroke-linecap="round"/><path d="M38 38 C44 30 58 29 64 37 M34 55 C31 45 36 33 45 29 M66 55 C69 65 63 76 54 79 M45 68 C53 73 65 70 69 61" fill="none" stroke="#e03a1e" stroke-width="4" stroke-linecap="round"/></svg>
   </template>

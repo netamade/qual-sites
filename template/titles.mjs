@@ -14,6 +14,13 @@ const shobo = "https://www.shoubo-shiken.or.jp/shoubou/";
 const denkoSchedule = "https://www.shiken.or.jp/ecee-overview/news/upload/";
 const planner = "https://www.urca.or.jp/planner/";
 
+// project は Cloudflare Pages の番号（https://sora-lab-<番号>.pages.dev/）。
+// 438 は分割前の「消防設備士シリーズ」が使っているため、現行の16サイトには割り当てない。
+// public が true のサイトだけ、認証コードを使わず SEO ファイルを出す。
+function site(project, settings) {
+  return { public: false, project, ...settings };
+}
+
 const shoboSettings = {
   theme: "#913f36",
   exams: [],
@@ -32,7 +39,7 @@ const shoboNumberedSettings = {
 };
 
 export const titles = {
-  takken: {
+  takken: site(431, {
     title: "宅地建物取引士",
     examName: "宅地建物取引士資格試験",
     theme: "#1c6255",
@@ -45,8 +52,8 @@ export const titles = {
       ["試験案内", retio + "schedule/"],
       ["2025年度合否判定基準", "https://goukaku.retio.or.jp/exam/pdf_2025_1_UWbaZCx6hm/2025answer.pdf"]
     ]
-  },
-  kanrishi: {
+  }),
+  kanrishi: site(432, {
     title: "マンション管理士",
     examName: "マンション管理士試験",
     theme: "#444b89",
@@ -60,8 +67,8 @@ export const titles = {
       ["出題範囲", "https://www.mlit.go.jp/about/file000067.html"],
       ["2025年度試験結果", mankan + "pdf/R7_goukakusyagaiyo.pdf"]
     ]
-  },
-  shunin: {
+  }),
+  shunin: site(433, {
     title: "管理業務主任者",
     examName: "管理業務主任者試験",
     theme: "#245c83",
@@ -74,8 +81,8 @@ export const titles = {
       ["試験実施要領", kanrikyo + "kanri/shiken_r08/shiken_detail_20260605.html"],
       ["2025年度試験結果", kanrikyo + "kanri/shiken_r07/pdf/goukakugaiyou.pdf"]
     ]
-  },
-  ishuu: {
+  }),
+  ishuu: site(434, {
     title: "マンション維持修繕技術者",
     examName: "マンション維持修繕技術者試験",
     theme: "#765134",
@@ -87,8 +94,8 @@ export const titles = {
       ["受験案内", kanrikyo + "iji/iji_R08/shikenannai_2026.pdf"],
       ["2026年度試験結果", kanrikyo + "iji/iji_R08/2026report.pdf"]
     ]
-  },
-  sharoshi: {
+  }),
+  sharoshi: site(435, {
     title: "社会保険労務士",
     examName: "社会保険労務士試験",
     theme: "#723c67",
@@ -101,8 +108,8 @@ export const titles = {
       ["出題範囲", sharoshi + "about/outline/"],
       ["2026年度合格基準", "https://www.mhlw.go.jp/content/11200000/001754298.pdf"]
     ]
-  },
-  gyosei: {
+  }),
+  gyosei: site(436, {
     title: "行政書士",
     examName: "行政書士試験",
     theme: "#3b5474",
@@ -111,8 +118,8 @@ export const titles = {
     exams: [{ date: "2026-11-08" }],
     passLine: "2026年度案内　法令等50%以上、基礎知識40%以上、全体60%以上（補正の可能性あり）",
     sources: [["試験案内・合格基準", gyosei]]
-  },
-  denko: {
+  }),
+  denko: site(437, {
     title: "第二種電気工事士",
     examName: "第二種電気工事士試験",
     theme: "#825326",
@@ -134,23 +141,27 @@ export const titles = {
       ["学科（CBT）の合格基準", "https://www.shiken.or.jp/shiken/cbt/"],
       ["2026年度上期受験案内", "https://www.shiken.or.jp/construction/upload/r8kamikiannai.pdf"]
     ]
-  },
-  "shobo-toku": {
+  }),
+  "shobo-toku": site(439, {
     ...shoboSettings,
     title: "消防設備士 特類",
     examName: "消防設備士試験（甲種特類）",
     fields: fields("消防関係法令", "構造・機能及び工事・整備", "火災及び防火に係る知識"),
     passLine: "筆記は各科目40%以上かつ全体60%以上（実技なし）"
-  },
+  }),
   ...Object.fromEntries([1, 2, 3, 4, 5, 6, 7].map((number) => [
     `shobo-${number}`,
-    {
+    site(439 + number, {
       ...shoboNumberedSettings,
       title: `消防設備士 第${number}類`,
-      examName: `消防設備士試験（第${number}類）`
-    }
+      examName: `消防設備士試験（第${number}類）`,
+      ...(number === 4 ? {
+        public: true,
+        amazonUrl: "https://www.amazon.co.jp/dp/9798148142973"
+      } : {})
+    })
   ])),
-  saikaihatsu: {
+  saikaihatsu: site(447, {
     title: "再開発プランナー",
     examName: "再開発プランナー試験",
     theme: "#8c6a2f",
@@ -164,5 +175,5 @@ export const titles = {
       ["試験情報", planner + "test.html"],
       ["Q&A", planner + "faq.html"]
     ]
-  }
+  })
 };

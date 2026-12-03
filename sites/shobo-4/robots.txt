@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://sora-lab-443.pages.dev/sitemap.xml

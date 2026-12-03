@@ -1,6 +1,11 @@
 import { createHash } from "node:crypto";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, unlink, writeFile } from "node:fs/promises";
 import { titles } from "./titles.mjs";
+
+// IndexNow のキー。発注側が指定した文字列を入れる。空のときはキーファイルを出さない。
+const INDEXNOW_KEY = "";
+// Amazon アソシエイトのトラッキングID。空のときは商品URLに tag を付けない。
+const AMAZON_ASSOCIATE_TAG = "";
 
 const check = process.argv.includes("--check");
 const root = new URL("../", import.meta.url);
@@ -9,6 +14,7 @@ const [layout, engine] = await Promise.all([source("index.html"), source("engine
 const emptyDataMarker = "qual-sites-empty-v1";
 const legacyEmptyData = /^\/\/ Generated empty data by node template\/build\.mjs\nwindow\.EXAM_DATA = ([\s\S]+);\n$/;
 const htmlText = (value) => value.replace(/[&<>]/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[char]));
+const htmlAttr = (value) => htmlText(value).replaceAll("\"", "&quot;");
 const hash = (value) => "'sha256-" + createHash("sha256").update(value).digest("base64") + "'";
 let failed = false;
 
@@ -44,10 +50,128 @@ async function emit(file, expected, preserveData = false) {
   await writeFile(destination, expected, "utf8");
 }
 
+async function removeGenerated(file) {
+  const destination = new URL(file, root);
+  try {
+    await readFile(destination);
+  } catch (error) {
+    if (error.code === "ENOENT") return;
+    throw error;
+  }
+  if (check) {
+    failed = true;
+    console.error("Generated file should be absent: " + file);
+    return;
+  }
+  await unlink(destination);
+}
+
+function indexNowFilename() {
+  if (INDEXNOW_KEY === "") return "";
+  if (!/^[A-Za-z0-9-]{8,128}$/.test(INDEXNOW_KEY)) {
+    throw new Error("INDEXNOW_KEY must be 8-128 characters of letters, digits, and hyphens, or empty.");
+  }
+  return INDEXNOW_KEY + ".txt";
+}
+
+function amazonHref(url) {
+  let parsed;
+  try {
+    parsed = new URL(url);
+  } catch {
+    throw new Error("Invalid amazonUrl: " + url);
+  }
+  if (parsed.protocol !== "https:") throw new Error("amazonUrl must be https: " + url);
+  const tag = AMAZON_ASSOCIATE_TAG.trim();
+  if (!tag) return url;
+  parsed.searchParams.set("tag", tag);
+  return parsed.href;
+}
+
+function siteOrigin(project) {
+  if (!Number.isInteger(project) || project < 1) throw new Error("Invalid project number: " + project);
+  return "https://sora-lab-" + project + ".pages.dev/";
+}
+
+function seoHead(settings, pageTitle, origin) {
+  const description = settings.title + "の書籍連動練習サイトです。書籍と同じ問題で、択一と一問一答の練習ができます。";
+  return [
+    `<meta name="description" content="${htmlAttr(description)}">`,
+    `<link rel="canonical" href="${htmlAttr(origin)}">`,
+    `<meta property="og:title" content="${htmlAttr(pageTitle)}">`,
+    `<meta property="og:description" content="${htmlAttr(description)}">`,
+    `<meta property="og:type" content="website">`,
+    `<meta property="og:url" content="${htmlAttr(origin)}">`
+  ].map((line) => "  " + line).join("\n");
+}
+
+function robotsTxt(isPublic, origin) {
+  if (!isPublic) return "User-agent: *\nDisallow: /\n";
+  return "User-agent: *\nAllow: /\n\nSitemap: " + origin + "sitemap.xml\n";
+}
+
+function sitemapXml(origin) {
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url>
+    <loc>${origin}</loc>
+  </url>
+</urlset>
+`;
+}
+
+// sites/<slug>/ 直下の google*.html は Search Console の確認ファイル。
+// 生成では書き換えず、再生成後も同じバイト列のまま残す。
+async function snapshotGoogleFiles(folder) {
+  const dir = new URL(folder, root);
+  let names = [];
+  try {
+    names = await readdir(dir);
+  } catch (error) {
+    if (error.code === "ENOENT") return async () => {};
+    throw error;
+  }
+  const files = [];
+  for (const name of names) {
+    if (!/^google.*\.html$/.test(name)) continue;
+    files.push([name, await readFile(new URL(name, dir))]);
+  }
+  return async () => {
+    for (const [name, bytes] of files) {
+      const destination = new URL(folder + name, root);
+      let current;
+      try {
+        current = await readFile(destination);
+      } catch (error) {
+        if (error.code !== "ENOENT") throw error;
+      }
+      if (current && current.equals(bytes)) continue;
+      if (check) {
+        failed = true;
+        console.error("Google verification file is missing or modified: " + folder + name);
+        continue;
+      }
+      await mkdir(new URL("./", destination), { recursive: true });
+      await writeFile(destination, bytes);
+    }
+  };
+}
+
+const indexNowName = indexNowFilename();
+const seenProjects = new Set();
+
 for (const [slug, settings] of Object.entries(titles)) {
   if (!/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/.test(slug) || !/^#[0-9a-f]{6}$/i.test(settings.theme)) {
     throw new Error("Invalid slug or theme: " + slug);
   }
+  if (typeof settings.public !== "boolean") throw new Error("public flag must be boolean: " + slug);
+  if (!Number.isInteger(settings.project) || settings.project < 1) {
+    throw new Error("Invalid project number: " + slug);
+  }
+  if (seenProjects.has(settings.project)) throw new Error("Duplicate project number: " + settings.project);
+  seenProjects.add(settings.project);
+  const isPublic = settings.public === true;
+  const origin = siteOrigin(settings.project);
   const config = {
     bookName: settings.title + " オリジナル問題集",
     bookStatus: "書籍は発刊準備中",
@@ -55,9 +179,16 @@ for (const [slug, settings] of Object.entries(titles)) {
     ...settings,
     tool: "qual-" + slug
   };
+  if (typeof config.amazonUrl === "string" && config.amazonUrl !== "") {
+    config.amazonUrl = amazonHref(config.amazonUrl);
+  } else {
+    delete config.amazonUrl;
+  }
+  const pageTitle = config.title + " | 書籍連動 練習サイト";
   const configJSON = JSON.stringify(config, null, 2);
   const html = layout
-    .replace("{{PAGE_TITLE}}", () => htmlText(config.title + " | 書籍連動 練習サイト"))
+    .replace("{{PAGE_TITLE}}", () => htmlText(pageTitle))
+    .replace("{{SEO_HEAD}}\n", () => isPublic ? seoHead(settings, pageTitle, origin) + "\n" : "")
     .replace("{{EXAM_TITLE}}", () => htmlText(config.title))
     .replace("{{THEME}}", () => config.theme)
     .replace("{{TOOL}}", () => config.tool)
@@ -89,10 +220,17 @@ for (const [slug, settings] of Object.entries(titles)) {
     config: { bookName: config.bookName, bookStatus: config.bookStatus }
   }, null, 2) + "\n";
   const folder = "sites/" + slug + "/";
-  await Promise.all([
+  const restoreGoogle = await snapshotGoogleFiles(folder);
+  const jobs = [
     emit(folder + "index.html", html),
     emit(folder + "_headers", headers),
-    emit(folder + "data.js", data, true)
-  ]);
+    emit(folder + "data.js", data, true),
+    emit(folder + "robots.txt", robotsTxt(isPublic, origin))
+  ];
+  if (isPublic) jobs.push(emit(folder + "sitemap.xml", sitemapXml(origin)));
+  else jobs.push(removeGenerated(folder + "sitemap.xml"));
+  if (indexNowName) jobs.push(emit(folder + indexNowName, INDEXNOW_KEY));
+  await Promise.all(jobs);
+  await restoreGoogle();
 }
 if (failed) process.exitCode = 1;

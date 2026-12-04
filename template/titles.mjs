@@ -157,7 +157,11 @@ export const titles = {
       examName: `消防設備士試験（第${number}類）`,
       ...(number === 4 ? {
         public: true,
-        amazonUrl: "https://www.amazon.co.jp/dp/9798148142973"
+        amazonUrl: "https://www.amazon.co.jp/dp/9798148142973",
+        // 発刊済み。修正版の出版中なので、未発刊の定型文は出さない。
+        bookStatus: "書籍は発刊済みです（修正出版中）",
+        // Amazon 商品画像。商品リンクの tag は build.mjs が amazonUrl に付ける。
+        bookCover: "https://m.media-amazon.com/images/I/71gkDj6ub%2BL._SL500_.jpg"
       } : {})
     })
   ])),

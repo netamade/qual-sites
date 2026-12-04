@@ -78,6 +78,7 @@
     .section-head p, .muted { color: var(--muted); }
     .home-section { margin-top: 26px; }
     .mode-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+    .mode-grid.has-rounds { grid-template-columns: repeat(3, minmax(0, 1fr)); }
     .mode {
       display: flex; align-items: flex-start; flex-direction: column; gap: 7px; min-height: 112px;
       text-align: left; background: white; color: var(--ink); border: 3px solid var(--ink);
@@ -106,17 +107,26 @@
       border: 3px solid var(--ink); border-radius: 9px;
     }
     .dashboard { display: grid; grid-template-columns: minmax(220px, 1fr) minmax(0, 1.3fr); gap: 20px; align-items: start; }
-    .chart { display: grid; justify-items: center; text-align: center; align-self: center; margin: 0; }
+    .chart { display: grid; justify-items: center; text-align: center; align-self: center; width: 100%; margin: 0; }
+    #radar-note { width: min(100%, 28em); white-space: pre-line; }
     canvas { display: block; width: min(100%, 300px); height: auto; }
-    table { width: 100%; border-collapse: collapse; font-size: .9rem; }
-    th, td { padding: 7px 5px; text-align: left; border-bottom: 1px solid var(--line); }
-    td:not(:first-child), th:not(:first-child) { text-align: right; white-space: nowrap; }
+    .stats { width: 100%; border-collapse: collapse; font-size: .9rem; }
+    .stats th, .stats td { padding: 7px 5px; text-align: left; border-bottom: 1px solid var(--line); }
+    .stats td:not(:first-child), .stats th:not(:first-child) { text-align: right; white-space: nowrap; }
     .pass { margin-top: 16px; padding-top: 13px; border-top: 2px solid var(--line); }
     .pass p, .book p { margin-top: 5px; }
     .details { margin-top: 9px; font-size: .9rem; }
     summary { cursor: pointer; }
     .sources { display: flex; flex-wrap: wrap; gap: 2px 16px; padding-left: 20px; }
     .book { background: var(--tint); }
+    .book-amazon {
+      display: inline-flex; flex-direction: column; align-items: flex-start; gap: 8px;
+      max-width: 100%; margin-top: 8px; font-weight: 800; text-decoration: none;
+    }
+    .book-cover {
+      width: min(168px, 46vw); height: auto; background: white;
+      border: 3px solid var(--ink); border-radius: 6px; box-shadow: 4px 4px 0 var(--ink);
+    }
     footer { border-top: 3px solid var(--ink); padding: 18px 0; font-size: .85rem; color: var(--muted); background: white; }
     .scorebar { background: var(--surface); border-bottom: 3px solid var(--ink); }
     .scorebar .wrap { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; min-height: 46px; padding-block: 8px; font-weight: 800; }
@@ -139,6 +149,23 @@
     progress { width: 100%; height: 12px; accent-color: var(--accent); }
     .stem, .explanation-text { white-space: pre-wrap; overflow-wrap: anywhere; }
     .stem { margin: 16px 0; font-size: 1.16rem; font-weight: 800; }
+    .md-rich { white-space: normal; max-width: 100%; min-width: 0; }
+    .md-rich .md-text { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; }
+    .md-table-wrap {
+      display: block; width: 100%; max-width: 100%; min-width: 0; margin-block: .75em;
+      overflow-x: auto; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch;
+    }
+    .md-rich .md-table {
+      width: max-content; min-width: 100%; border-collapse: collapse;
+      font-size: .92rem; font-weight: 600; line-height: 1.5;
+    }
+    .md-rich .md-table th, .md-rich .md-table td {
+      border: 1px solid #cfc6aa; padding: 6px 10px; text-align: left;
+      white-space: normal; vertical-align: top; overflow-wrap: anywhere;
+    }
+    .md-rich .md-table th { background: #fff6cc; font-weight: 800; }
+    .md-rich .md-table .align-right { text-align: right; white-space: nowrap; }
+    .md-rich .md-table .align-center { text-align: center; }
     .choices { display: grid; gap: 11px; }
     .choice { width: 100%; text-align: left; justify-content: flex-start; white-space: pre-wrap; overflow-wrap: anywhere; }
     .choice:disabled { cursor: default; opacity: 1; }
@@ -178,7 +205,7 @@
     .fb-batsu{width:64px;height:64px}
     @keyframes fb-pop{0%{transform:scale(.4);opacity:0}70%{transform:scale(1.12)}100%{transform:scale(1);opacity:1}}
     @media (prefers-reduced-motion: reduce){.fb-mark{animation:none}.btn,.mode{transition:none}}
-    @media (max-width: 760px) { .mode-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 760px) { .mode-grid, .mode-grid.has-rounds { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
     @media (max-width: 600px) {
       .hero, .dashboard { grid-template-columns: minmax(0, 1fr); }
       .hero { box-shadow: 5px 5px 0 var(--ink); }
@@ -201,7 +228,7 @@
     <div class="wrap">
       <span>解いた問題数 <strong id="score-answered">0</strong></span>
       <span>正答率 <strong id="score-rate">—</strong></span>
-      <span>習熟度 <strong id="score-mastery">—</strong></span>
+      <span>最新正答率 <strong id="score-mastery">—</strong></span>
     </div>
   </section>
   <main class="wrap">
@@ -233,21 +260,21 @@
         <div class="mode-grid" id="modes"></div>
         <form class="picker" id="field-form" hidden>
           <div class="actions">
-            <label for="field">分野</label>
+            <label for="field" id="picker-label">分野</label>
             <select id="field" required></select>
-            <button class="btn primary">この分野で練習</button>
+            <button class="btn primary" id="picker-submit">この分野で練習</button>
           </div>
         </form>
         <p id="practice-notice" class="notice" role="status">問題データを読み込み中です</p>
       </section>
       <section id="learning" class="home-section card" aria-labelledby="learning-title">
-        <div class="section-head"><h2 id="learning-title">学習状況</h2><p>分野ごとの習熟度</p></div>
+        <div class="section-head"><h2 id="learning-title">学習状況</h2><p>分野ごとの最新正答率</p></div>
         <div class="dashboard">
           <figure class="chart">
             <canvas id="radar" width="600" height="600" aria-hidden="true"></canvas>
             <figcaption id="radar-note" class="muted"></figcaption>
           </figure>
-          <table aria-label="分野別学習状況">
+          <table class="stats" aria-label="分野別学習状況">
             <thead><tr><th scope="col">分野</th><th scope="col">解答済み</th><th scope="col">正答率</th></tr></thead>
             <tbody id="field-stats"></tbody>
           </table>
@@ -274,6 +301,8 @@
         <a href="#practice" id="nav-random-ichi">ランダム一問一答</a>
         <a href="#practice" id="nav-field-choice">分野別択一</a>
         <a href="#practice" id="nav-field-ichi">分野別一問一答</a>
+        <a href="#practice" id="nav-round-choice" hidden>実施回別択一</a>
+        <a href="#practice" id="nav-round-ichi" hidden>実施回別一問一答</a>
       </nav>
       <div id="storage-status" role="status">学習記録はこのブラウザーに保存されます。</div>
     </div>

@@ -77,6 +77,7 @@
     .section-head p, .muted { color: var(--muted); }
     .home-section { margin-top: 26px; }
     .mode-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+    .mode-grid.has-rounds { grid-template-columns: repeat(3, minmax(0, 1fr)); }
     .mode {
       display: flex; align-items: flex-start; flex-direction: column; gap: 7px; min-height: 112px;
       text-align: left; background: white; color: var(--ink); border: 3px solid var(--ink);
@@ -105,17 +106,26 @@
       border: 3px solid var(--ink); border-radius: 9px;
     }
     .dashboard { display: grid; grid-template-columns: minmax(220px, 1fr) minmax(0, 1.3fr); gap: 20px; align-items: start; }
-    .chart { display: grid; justify-items: center; text-align: center; align-self: center; margin: 0; }
+    .chart { display: grid; justify-items: center; text-align: center; align-self: center; width: 100%; margin: 0; }
+    #radar-note { width: min(100%, 28em); white-space: pre-line; }
     canvas { display: block; width: min(100%, 300px); height: auto; }
-    table { width: 100%; border-collapse: collapse; font-size: .9rem; }
-    th, td { padding: 7px 5px; text-align: left; border-bottom: 1px solid var(--line); }
-    td:not(:first-child), th:not(:first-child) { text-align: right; white-space: nowrap; }
+    .stats { width: 100%; border-collapse: collapse; font-size: .9rem; }
+    .stats th, .stats td { padding: 7px 5px; text-align: left; border-bottom: 1px solid var(--line); }
+    .stats td:not(:first-child), .stats th:not(:first-child) { text-align: right; white-space: nowrap; }
     .pass { margin-top: 16px; padding-top: 13px; border-top: 2px solid var(--line); }
     .pass p, .book p { margin-top: 5px; }
     .details { margin-top: 9px; font-size: .9rem; }
     summary { cursor: pointer; }
     .sources { display: flex; flex-wrap: wrap; gap: 2px 16px; padding-left: 20px; }
     .book { background: var(--tint); }
+    .book-amazon {
+      display: inline-flex; flex-direction: column; align-items: flex-start; gap: 8px;
+      max-width: 100%; margin-top: 8px; font-weight: 800; text-decoration: none;
+    }
+    .book-cover {
+      width: min(168px, 46vw); height: auto; background: white;
+      border: 3px solid var(--ink); border-radius: 6px; box-shadow: 4px 4px 0 var(--ink);
+    }
     footer { border-top: 3px solid var(--ink); padding: 18px 0; font-size: .85rem; color: var(--muted); background: white; }
     .scorebar { background: var(--surface); border-bottom: 3px solid var(--ink); }
     .scorebar .wrap { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; min-height: 46px; padding-block: 8px; font-weight: 800; }
@@ -138,6 +148,23 @@
     progress { width: 100%; height: 12px; accent-color: var(--accent); }
     .stem, .explanation-text { white-space: pre-wrap; overflow-wrap: anywhere; }
     .stem { margin: 16px 0; font-size: 1.16rem; font-weight: 800; }
+    .md-rich { white-space: normal; max-width: 100%; min-width: 0; }
+    .md-rich .md-text { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; }
+    .md-table-wrap {
+      display: block; width: 100%; max-width: 100%; min-width: 0; margin-block: .75em;
+      overflow-x: auto; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch;
+    }
+    .md-rich .md-table {
+      width: max-content; min-width: 100%; border-collapse: collapse;
+      font-size: .92rem; font-weight: 600; line-height: 1.5;
+    }
+    .md-rich .md-table th, .md-rich .md-table td {
+      border: 1px solid #cfc6aa; padding: 6px 10px; text-align: left;
+      white-space: normal; vertical-align: top; overflow-wrap: anywhere;
+    }
+    .md-rich .md-table th { background: #fff6cc; font-weight: 800; }
+    .md-rich .md-table .align-right { text-align: right; white-space: nowrap; }
+    .md-rich .md-table .align-center { text-align: center; }
     .choices { display: grid; gap: 11px; }
     .choice { width: 100%; text-align: left; justify-content: flex-start; white-space: pre-wrap; overflow-wrap: anywhere; }
     .choice:disabled { cursor: default; opacity: 1; }
@@ -177,7 +204,7 @@
     .fb-batsu{width:64px;height:64px}
     @keyframes fb-pop{0%{transform:scale(.4);opacity:0}70%{transform:scale(1.12)}100%{transform:scale(1);opacity:1}}
     @media (prefers-reduced-motion: reduce){.fb-mark{animation:none}.btn,.mode{transition:none}}
-    @media (max-width: 760px) { .mode-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 760px) { .mode-grid, .mode-grid.has-rounds { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
     @media (max-width: 600px) {
       .hero, .dashboard { grid-template-columns: minmax(0, 1fr); }
       .hero { box-shadow: 5px 5px 0 var(--ink); }
@@ -200,7 +227,7 @@
     <div class="wrap">
       <span>解いた問題数 <strong id="score-answered">0</strong></span>
       <span>正答率 <strong id="score-rate">—</strong></span>
-      <span>習熟度 <strong id="score-mastery">—</strong></span>
+      <span>最新正答率 <strong id="score-mastery">—</strong></span>
     </div>
   </section>
   <main class="wrap">
@@ -232,21 +259,21 @@
         <div class="mode-grid" id="modes"></div>
         <form class="picker" id="field-form" hidden>
           <div class="actions">
-            <label for="field">分野</label>
+            <label for="field" id="picker-label">分野</label>
             <select id="field" required></select>
-            <button class="btn primary">この分野で練習</button>
+            <button class="btn primary" id="picker-submit">この分野で練習</button>
           </div>
         </form>
         <p id="practice-notice" class="notice" role="status">問題データを読み込み中です</p>
       </section>
       <section id="learning" class="home-section card" aria-labelledby="learning-title">
-        <div class="section-head"><h2 id="learning-title">学習状況</h2><p>分野ごとの習熟度</p></div>
+        <div class="section-head"><h2 id="learning-title">学習状況</h2><p>分野ごとの最新正答率</p></div>
         <div class="dashboard">
           <figure class="chart">
             <canvas id="radar" width="600" height="600" aria-hidden="true"></canvas>
             <figcaption id="radar-note" class="muted"></figcaption>
           </figure>
-          <table aria-label="分野別学習状況">
+          <table class="stats" aria-label="分野別学習状況">
             <thead><tr><th scope="col">分野</th><th scope="col">解答済み</th><th scope="col">正答率</th></tr></thead>
             <tbody id="field-stats"></tbody>
           </table>
@@ -273,6 +300,8 @@
         <a href="#practice" id="nav-random-ichi">ランダム一問一答</a>
         <a href="#practice" id="nav-field-choice">分野別択一</a>
         <a href="#practice" id="nav-field-ichi">分野別一問一答</a>
+        <a href="#practice" id="nav-round-choice" hidden>実施回別択一</a>
+        <a href="#practice" id="nav-round-ichi" hidden>実施回別一問一答</a>
       </nav>
       <div id="storage-status" role="status">学習記録はこのブラウザーに保存されます。</div>
     </div>
@@ -342,10 +371,14 @@ document.addEventListener("DOMContentLoaded", async () => {
   const data = await loadData();
   const book = isObject(data?.config) ? data.config : {};
   // data.js が差し替えられても、試験情報・公式リンク・記録の保存先は生成時の設定を使う。
+  // 書籍の状態文言は、サイト設定で明示したとき（bookStatusPinned）はそちらを優先する。
+  // data.js の bookStatus は API 再生成で古い定型文のまま残ることがある。
+  const siteStatus = text(fallbackConfig.bookStatus).trim();
+  const dataStatus = text(book.bookStatus).trim();
   const CONFIG = {
     ...fallbackConfig,
     bookName: text(book.bookName).trim() || fallbackConfig.bookName,
-    bookStatus: text(book.bookStatus).trim() || fallbackConfig.bookStatus
+    bookStatus: fallbackConfig.bookStatusPinned === true && siteStatus ? siteStatus : (dataStatus || siteStatus)
   };
   const $ = (id) => document.getElementById(id);
   const emptyMessage = data ? "問題は順次追加中です" : "問題データを読み込めませんでした。ページを再読み込みしてください。";
@@ -358,6 +391,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     ["field-ichi", { title: "分野別・一問一答", description: "選んだ分野を、○×で練習する。", field: true, ichi: true }]
   ]);
   const fields = new Map(CONFIG.fields.map((field) => [String(field.id), field]));
+  const rounds = new Map();
   const questions = new Map();
   const memory = new Map();
   const storage = {
@@ -415,6 +449,140 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   function text(value) {
     return typeof value === "string" ? value : "";
+  }
+
+  // 問題文・解説は Markdown を正本にしたプレーンテキスト。表の行だけを表にし、他はそのまま出す。
+  // 中身は textContent だけで入れる（HTML として解釈しない）。
+  function tableCells(line) {
+    const trimmed = line.trim();
+    if (!trimmed.startsWith("|") || !trimmed.endsWith("|") || trimmed.length < 2) return null;
+    const cells = [];
+    let current = "";
+    const inner = trimmed.slice(1, -1);
+    for (let i = 0; i < inner.length; i++) {
+      const char = inner[i];
+      if (char === "\\" && inner[i + 1] === "|") {
+        current += "|";
+        i++;
+        continue;
+      }
+      if (char === "|") {
+        cells.push(current.trim());
+        current = "";
+        continue;
+      }
+      current += char;
+    }
+    cells.push(current.trim());
+    return cells.length >= 2 ? cells : null;
+  }
+
+  function columnAlign(cells) {
+    if (!cells) return null;
+    const align = [];
+    for (const cell of cells) {
+      if (!/^:?-{3,}:?$/.test(cell)) return null;
+      if (cell.startsWith(":") && cell.endsWith(":")) align.push("center");
+      else if (cell.endsWith(":")) align.push("right");
+      else align.push("left");
+    }
+    return align;
+  }
+
+  function markdownParts(value) {
+    const lines = String(value).replace(/\r\n/g, "\n").split("\n");
+    const parts = [];
+    let buffer = [];
+    const flush = () => {
+      if (!buffer.length) return;
+      parts.push({ type: "text", value: buffer.join("\n") });
+      buffer = [];
+    };
+    for (let i = 0; i < lines.length; i++) {
+      const header = tableCells(lines[i]);
+      const align = columnAlign(tableCells(lines[i + 1] ?? ""));
+      if (!header || !align || align.length !== header.length) {
+        buffer.push(lines[i]);
+        continue;
+      }
+      flush();
+      const rows = [];
+      i += 2;
+      while (i < lines.length) {
+        const row = tableCells(lines[i]);
+        if (!row) break;
+        rows.push(row);
+        i++;
+      }
+      i--;
+      parts.push({ type: "table", header, align, rows });
+    }
+    flush();
+    return parts;
+  }
+
+  function markdownTable(part) {
+    const wrap = node("div", "", "md-table-wrap");
+    wrap.tabIndex = 0;
+    wrap.setAttribute("role", "region");
+    wrap.setAttribute("aria-label", "表。横に長いときはスクロールできます");
+    const table = document.createElement("table");
+    table.className = "md-table";
+    const head = document.createElement("thead");
+    const headRow = document.createElement("tr");
+    part.header.forEach((cell, index) => {
+      const th = document.createElement("th");
+      th.scope = "col";
+      th.textContent = cell;
+      const align = part.align[index];
+      if (align === "right" || align === "center") th.classList.add("align-" + align);
+      headRow.append(th);
+    });
+    head.append(headRow);
+    const body = document.createElement("tbody");
+    for (const row of part.rows) {
+      const tr = document.createElement("tr");
+      part.header.forEach((_, index) => {
+        const td = document.createElement("td");
+        td.textContent = row[index] ?? "";
+        const align = part.align[index];
+        if (align === "right" || align === "center") td.classList.add("align-" + align);
+        tr.append(td);
+      });
+      body.append(tr);
+    }
+    table.append(head, body);
+    wrap.append(table);
+    return wrap;
+  }
+
+  function richText(value, className) {
+    const parts = markdownParts(value);
+    if (!parts.some((part) => part.type === "table")) return node("p", value, className);
+    const box = node("div", "", className + " md-rich");
+    for (const part of parts) {
+      if (part.type === "text") {
+        if (!part.value) continue;
+        box.append(node("p", part.value, "md-text"));
+      } else box.append(markdownTable(part));
+    }
+    return box;
+  }
+
+  function coverAddress(value) {
+    const raw = text(value).trim();
+    if (!raw) return "";
+    if (raw.startsWith("https://")) {
+      try {
+        const url = new URL(raw);
+        if (url.username || url.password) return "";
+        return url.href;
+      } catch {
+        return "";
+      }
+    }
+    if (!/^(?:[\w.-]+\/)*[\w.-]+$/.test(raw)) return "";
+    return raw;
   }
 
   function numberOrText(value) {
@@ -555,6 +723,84 @@ document.addEventListener("DOMContentLoaded", async () => {
     return Array.isArray(value) ? value : [];
   }
 
+  function normalizeDigits(value) {
+    return value.replace(/[０-９]/g, (ch) => String("０１２３４５６７８９".indexOf(ch)));
+  }
+
+  // 実施回は source の「第N回」を優先する。source に無い問題は、出典として書かれた legal_basis から読む。
+  function examRoundFromText(value) {
+    if (typeof value !== "string") return null;
+    const match = value.match(/第\s*([0-9０-９]+)\s*回/);
+    if (!match) return null;
+    const round = Number(normalizeDigits(match[1]));
+    if (!Number.isSafeInteger(round) || round < 1 || round > 999) return null;
+    const yearMatch = value.match(/[（(]\s*((?:令和|平成|昭和)\s*(?:[0-9０-９]+|元)\s*年度)\s*[）)]/);
+    const year = yearMatch ? normalizeDigits(yearMatch[1]).replace(/\s+/g, "") : "";
+    return { id: String(round), year };
+  }
+
+  function isExamCitation(value) {
+    const trimmed = value.trim();
+    return trimmed.startsWith("出典：") || trimmed.startsWith("出典:");
+  }
+
+  function examRoundOfRaw(raw) {
+    const fromSource = examRoundFromText(raw?.source);
+    if (fromSource) return fromSource;
+    for (const entry of list(raw?.explanation?.legal_basis)) {
+      if (typeof entry !== "string" || !isExamCitation(entry)) continue;
+      const parsed = examRoundFromText(entry);
+      if (parsed) return parsed;
+    }
+    return null;
+  }
+
+  function roundFields(raw) {
+    const round = examRoundOfRaw(raw);
+    return { examRound: round?.id ?? "", examYear: round?.year ?? "" };
+  }
+
+  // answer は従来どおり必須。answers / accepted_answers は追加で認める肢（1始まり）。
+  function acceptedChoiceNumbers(raw, optionCount, answer) {
+    const accepted = new Set([answer]);
+    for (const entries of [raw?.answers, raw?.accepted_answers]) {
+      if (!Array.isArray(entries)) continue;
+      for (const entry of entries) {
+        const no = decimalInteger(entry);
+        if (Number.isSafeInteger(no) && no >= 1 && no <= optionCount) accepted.add(no);
+      }
+    }
+    return [...accepted].sort((a, b) => a - b);
+  }
+
+  function roundShortLabel(round) {
+    return "第" + round.id + "回" + (round.year ? "（" + round.year + "）" : "");
+  }
+
+  function selectorMatches(question, mode, selector) {
+    const info = modes.get(mode);
+    if (info?.round) return selector !== "" && question.examRound === selector;
+    if (info?.field) return !selector || question.field === selector;
+    return true;
+  }
+
+  function choiceAnswerText(question, order) {
+    const positions = [];
+    order.forEach((no, index) => {
+      if (question.acceptedAnswers.includes(no)) positions.push(index + 1);
+    });
+    if (positions.length <= 1) {
+      const position = positions[0] || order.indexOf(question.answer) + 1;
+      return { heading: "正解は選択肢 " + position, note: "" };
+    }
+    const joined = positions.length === 2 ? positions[0] + " と " + positions[1] : positions.join("・");
+    const phrase = positions.length === 2 ? "どちらも正解" : "いずれも正解";
+    return {
+      heading: "正解は選択肢 " + joined + "（" + phrase + "）",
+      note: "この問題は、選択肢 " + joined + " の" + phrase + "です。"
+    };
+  }
+
   function shuffle(values) {
     const result = values.slice();
     for (let i = result.length - 1; i > 0; i--) {
@@ -607,7 +853,8 @@ document.addEventListener("DOMContentLoaded", async () => {
             legal_basis: list(raw.explanation?.legal_basis).filter((entry) => typeof entry === "string")
           },
           setTitle: text(setTitle), theme: text(raw.theme),
-          difficulty: numberOrText(raw.difficulty), publishedRate: numberOrText(raw.correct_rate)
+          difficulty: numberOrText(raw.difficulty), publishedRate: numberOrText(raw.correct_rate),
+          ...roundFields(raw)
         });
         return;
       }
@@ -615,6 +862,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       if (options.length < 2 || !options.every((option) => typeof option === "string")) return;
       const answer = decimalInteger(raw.answer);
       if (!Number.isSafeInteger(answer) || answer < 1 || answer > options.length) return;
+      const acceptedAnswers = acceptedChoiceNumbers(raw, options.length, answer);
       const explanation = {
         summary: text(raw.explanation?.summary),
         legal_basis: list(raw.explanation?.legal_basis).filter((entry) => typeof entry === "string")
@@ -630,14 +878,39 @@ document.addEventListener("DOMContentLoaded", async () => {
       }
       questions.set(String(id), {
         id: String(id), field: String(numberOrText(raw.field) ?? ""), fieldName: text(raw.field_name),
-        stem: raw.question, options, answer, explanation, notes, setTitle: text(setTitle), theme: text(raw.theme),
-        difficulty: numberOrText(raw.difficulty), publishedRate: numberOrText(raw.correct_rate)
+        stem: raw.question, options, answer, acceptedAnswers, explanation, notes, setTitle: text(setTitle), theme: text(raw.theme),
+        difficulty: numberOrText(raw.difficulty), publishedRate: numberOrText(raw.correct_rate),
+        ...roundFields(raw)
       });
     }
     for (const set of list(data?.sets)) {
       for (const question of list(set?.questions)) add(question, set.title);
     }
     for (const question of list(data?.questions)) add(question);
+    rounds.clear();
+    for (const question of questions.values()) {
+      if (!question.examRound) continue;
+      const existing = rounds.get(question.examRound);
+      if (!existing) {
+        rounds.set(question.examRound, { id: question.examRound, year: question.examYear, count: 1 });
+        continue;
+      }
+      existing.count++;
+      if (!existing.year && question.examYear) existing.year = question.examYear;
+    }
+    if (rounds.size) {
+      modes.set("round-choice", {
+        title: "実施回別・択一",
+        description: "選んだ実施回を、択一で練習する。",
+        round: true
+      });
+      modes.set("round-ichi", {
+        title: "実施回別・一問一答",
+        description: "選んだ実施回を、○×で練習する。",
+        round: true,
+        ichi: true
+      });
+    }
   }
 
   function statementOptions(question) {
@@ -701,7 +974,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
     $("score-answered").textContent = String(answered);
     $("score-rate").textContent = attempts ? Math.round(correct / attempts * 100) + "%" : "—";
-    $("score-mastery").textContent = questions.size ? Math.round(mastered / questions.size * 100) + "%" : "—";
+    $("score-mastery").textContent = answered ? Math.round(mastered / answered * 100) + "%" : "—";
   }
 
   function renderStats() {
@@ -725,7 +998,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       return row;
     }));
     $("radar-note").textContent = rows.some((stat) => stat.answered)
-      ? "習熟度 = 最新解答が正解の問題数 ÷ 収録数"
+      ? "最新正答率 = 最新解答が正解の問題数 ÷ 解答済み数\n（未解答の分野は0）"
       : "まだ学習データがありません";
     drawRadar(rows);
     renderScorebar();
@@ -770,7 +1043,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     ctx.fillStyle = "#50635e";
     rows.forEach((_, i) => ctx.fillText(String(i + 1), ...point(i, 1.13)));
     if (rows.some((stat) => stat.answered)) {
-      const values = rows.map((stat) => stat.total ? stat.correct / stat.total : 0);
+      const values = rows.map((stat) => stat.answered ? stat.correct / stat.answered : 0);
       polygon(values);
       ctx.fillStyle = CONFIG.theme + "38";
       ctx.fill();
@@ -792,9 +1065,35 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (focus) $("practice-title").focus();
   }
 
+  function fillPicker(info) {
+    const select = $("field");
+    select.replaceChildren();
+    if (info.round) {
+      $("picker-label").textContent = "実施回";
+      $("picker-submit").textContent = "この回で練習";
+      const ordered = [...rounds.values()].sort((a, b) => Number(a.id) - Number(b.id));
+      for (const round of ordered) {
+        const option = node("option", roundShortLabel(round));
+        option.value = round.id;
+        select.append(option);
+      }
+      return;
+    }
+    $("picker-label").textContent = "分野";
+    $("picker-submit").textContent = "この分野で練習";
+    for (const field of CONFIG.fields) {
+      const option = node("option", field.name);
+      option.value = String(field.id);
+      select.append(option);
+    }
+  }
+
   function setPicker(mode) {
     selectedMode = mode;
-    $("field-form").hidden = !mode;
+    const info = mode ? modes.get(mode) : null;
+    const picking = Boolean(info?.field || info?.round);
+    $("field-form").hidden = !picking;
+    if (picking) fillPicker(info);
     for (const control of $("modes").children) {
       if (control.hasAttribute("aria-pressed")) {
         control.setAttribute("aria-pressed", String(control.value === mode));
@@ -803,7 +1102,8 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   function openMode(id) {
-    if (!modes.get(id).field) {
+    const info = modes.get(id);
+    if (!info || (!info.field && !info.round)) {
       setPicker(null);
       start(id);
       return;
@@ -817,9 +1117,9 @@ document.addEventListener("DOMContentLoaded", async () => {
     return "session:" + mode + (field ? ":" + field : "");
   }
 
-  function validQueuedItem(item, field, ichi) {
+  function validQueuedItem(item, mode, field, ichi) {
     const question = isObject(item) ? questions.get(item.id) : undefined;
-    if (!question || (field && question.field !== field)) return false;
+    if (!question || !selectorMatches(question, mode, field)) return false;
     if (item.retry != null && item.retry !== true && item.retry !== false) return false;
     if (isDescriptive(question)) return item.option == null && item.retry !== true;
     if (ichi) return statementOptions(question).includes(item.option);
@@ -844,7 +1144,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const choiceOnly = mode === "daily" || mode === "random-choice" || mode === "random-ichi";
     for (const item of items) {
       const question = questions.get(item?.id);
-      if (!validQueuedItem(item, field, ichi)) return false;
+      if (!validQueuedItem(item, mode, field, ichi)) return false;
       if (choiceOnly && isDescriptive(question)) return false;
       const count = seen.get(item.id) ?? 0;
       if (count >= 2) return false;
@@ -857,7 +1157,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       for (const entry of session.pendingRetries) {
         if (!isObject(entry) || !isObject(entry.item) || entry.item.retry !== true) return false;
         if (!Number.isSafeInteger(entry.insertAt) || entry.insertAt < 0) return false;
-        if (!validQueuedItem(entry.item, field, ichi)) return false;
+        if (!validQueuedItem(entry.item, mode, field, ichi)) return false;
         const question = questions.get(entry.item.id);
         if (!question || isDescriptive(question)) return false;
         if ((seen.get(entry.item.id) ?? 0) !== 1 || pendingIds.has(entry.item.id)) return false;
@@ -881,9 +1181,11 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (result.order.length !== choices.length) return false;
     const order = new Set(result.order);
     if (order.size !== choices.length || !choices.every((choice) => order.has(choice)) || !order.has(result.value)) return false;
-    const expected = ichi ? question.notes.get(item.option).correct : question.answer;
+    const matched = ichi
+      ? result.value === question.notes.get(item.option).correct
+      : question.acceptedAnswers.includes(result.value);
     const currentCorrect = Number(result.correct);
-    return result.correct === (result.value === expected) && correct >= currentCorrect &&
+    return result.correct === matched && correct >= currentCorrect &&
       correct - currentCorrect <= position;
   }
 
@@ -903,8 +1205,9 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (key === null) return null;
     if (typeof key === "string") {
       const [, mode, field = ""] = key.split(":");
+      const info = modes.get(mode);
       const validMode = mode === "daily" || modes.has(mode);
-      const validField = modes.get(mode)?.field ? fields.has(field) : field === "";
+      const validField = info?.field ? fields.has(field) : info?.round ? rounds.has(field) : field === "";
       if (validMode && validField && key === sessionKey(mode, field)) {
         const session = currentSession(mode, field);
         if (session && session.position < session.items.length) return { key, session };
@@ -972,15 +1275,55 @@ document.addEventListener("DOMContentLoaded", async () => {
     return unusedChoiceQuestions(session).length > 0 || Boolean(session.pendingRetries?.length);
   }
 
-  function advanceSession() {
-    const { session } = active;
+  function advanceSessionState(session) {
     if (session.position < session.items.length) {
       session.position++;
       session.result = null;
     }
     if (session.mode === "daily" && session.position >= session.items.length) appendDailyQuestion(session);
+  }
+
+  function advanceSession() {
+    advanceSessionState(active.session);
     storeSession();
     renderQuiz(true);
+  }
+
+  // 選択肢を選んだ直後は result が残り、復元すると解説まで出た状態になる。
+  // 自己評価前の記述式は途中なので、そのまま戻す。
+  function settledResult(session) {
+    const result = session.result;
+    if (!isObject(result) || session.position >= session.items.length) return false;
+    const question = questions.get(session.items[session.position].id);
+    return !isDescriptive(question) || typeof result.correct === "boolean";
+  }
+
+  function skipSettledResult(session) {
+    if (settledResult(session)) advanceSessionState(session);
+    return session;
+  }
+
+  function sessionHasQuestion(session) {
+    return session.position < session.items.length || hasAnotherQuestion(session);
+  }
+
+  function discardSession(key) {
+    storage.remove(key);
+    if (storage.read("resume") === key) storage.remove("resume");
+  }
+
+  // 復元時は解答済みの問題を出さず、次の未解答から再開する。続きが無ければ破棄する。
+  function openSavedSession(mode, field = "") {
+    const key = sessionKey(mode, field);
+    const saved = currentSession(mode, field);
+    if (!saved) return false;
+    const session = skipSettledResult(saved);
+    if (!sessionHasQuestion(session)) {
+      discardSession(key);
+      return false;
+    }
+    openSession(key, session);
+    return true;
   }
 
   function attemptLabels(saved, question, result) {
@@ -1002,14 +1345,11 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   function start(mode, field = "") {
     const key = sessionKey(mode, field);
-    const previous = currentSession(mode, field);
-    if (previous && previous.position < previous.items.length) {
-      openSession(key, previous);
-      return;
-    }
+    if (openSavedSession(mode, field)) return;
     const eligible = [...questions.values()].filter((question) => {
-      if (field && field !== question.field) return false;
-      if (!field && isDescriptive(question)) return false;
+      if (!selectorMatches(question, mode, field)) return false;
+      const info = modes.get(mode);
+      if (!info?.field && !info?.round && isDescriptive(question)) return false;
       return true;
     });
     const items = shuffle(eligible).flatMap((question) => {
@@ -1027,11 +1367,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   function dailyQuestion() {
     const key = sessionKey("daily");
-    const existing = currentSession("daily");
-    if (existing) {
-      openSession(key, existing);
-      return;
-    }
+    if (openSavedSession("daily")) return;
     if (!questions.size) {
       notice(emptyMessage, true);
       return;
@@ -1050,7 +1386,13 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   function modeTitle(session) {
-    return session.mode === "daily" ? "今日のランダム問題" : modes.get(session.mode).title;
+    if (session.mode === "daily") return "今日のランダム問題";
+    const info = modes.get(session.mode);
+    if (info?.round) {
+      const round = rounds.get(session.field);
+      if (round) return info.title + " · " + roundShortLabel(round);
+    }
+    return info.title;
   }
 
   function storeSession() {
@@ -1085,15 +1427,17 @@ document.addEventListener("DOMContentLoaded", async () => {
     feedback.setAttribute("aria-label", "答え合わせ");
     feedback.tabIndex = -1;
     const mark = $(result.correct ? "correct-mark" : "incorrect-mark").content.cloneNode(true);
-    const answer = item.option == null
-      ? "正解は選択肢 " + (result.order.indexOf(question.answer) + 1)
+    const choiceText = item.option == null ? choiceAnswerText(question, result.order) : null;
+    const answer = choiceText
+      ? choiceText.heading
       : "答えは " + (question.notes.get(item.option).correct ? "○（正しい）" : "×（誤り）");
     const verdict = node("h3", (result.correct ? "正解" : "不正解") + "　" + answer,
       "verdict " + (result.correct ? "ok" : "ng"));
     feedback.append(mark, verdict);
+    if (choiceText?.note) feedback.append(node("p", choiceText.note));
     if (item.option == null && question.explanation.summary) {
       feedback.append(node("p", "解説本文の番号は、並べ替え前の肢番号です。", "muted"));
-      feedback.append(node("p", question.explanation.summary, "explanation-text"));
+      feedback.append(richText(question.explanation.summary, "explanation-text"));
     }
     const notes = node("ul");
     const order = item.option == null ? result.order : [item.option];
@@ -1102,12 +1446,12 @@ document.addEventListener("DOMContentLoaded", async () => {
       if (!note) continue;
       const line = node("li");
       const label = item.option == null
-        ? "選択肢 " + (index + 1) + "（元の肢 " + no + (no === question.answer ? "・正解" : "") + "）"
+        ? "選択肢 " + (index + 1) + "（元の肢 " + no + (question.acceptedAnswers.includes(no) ? "・正解" : "") + "）"
         : "解説";
       line.append(node("strong", label));
-      if (note.wrong_part) line.append(node("p", "×箇所　" + note.wrong_part, "explanation-text"));
-      if (note.reason) line.append(node("p", "×理由　" + note.reason, "explanation-text"));
-      if (note.text) line.append(node("p", note.text, "explanation-text"));
+      if (note.wrong_part) line.append(richText("×箇所　" + note.wrong_part, "explanation-text"));
+      if (note.reason) line.append(richText("×理由　" + note.reason, "explanation-text"));
+      if (note.text) line.append(richText(note.text, "explanation-text"));
       notes.append(line);
     }
     if (notes.children.length) feedback.append(notes);
@@ -1326,19 +1670,19 @@ document.addEventListener("DOMContentLoaded", async () => {
     feedback.tabIndex = -1;
     feedback.append(node("h3", "模範解答"));
     if (question.modelAnswer) {
-      feedback.append(node("p", question.modelAnswer, "explanation-text"));
+      feedback.append(richText(question.modelAnswer, "explanation-text"));
     }
     if (question.acceptableRange) {
       feedback.append(node("h3", "許容範囲"));
-      feedback.append(node("p", question.acceptableRange, "explanation-text"));
+      feedback.append(richText(question.acceptableRange, "explanation-text"));
     }
     if (question.scoring) {
       feedback.append(node("h3", "採点ポイント"));
-      feedback.append(node("p", question.scoring, "explanation-text"));
+      feedback.append(richText(question.scoring, "explanation-text"));
     }
     if (question.explanation.summary) {
       feedback.append(node("h3", "解説"));
-      feedback.append(node("p", question.explanation.summary, "explanation-text"));
+      feedback.append(richText(question.explanation.summary, "explanation-text"));
     }
     const legalBasis = list(question.explanation.legal_basis);
     if (legalBasis.length) {
@@ -1421,10 +1765,10 @@ document.addEventListener("DOMContentLoaded", async () => {
       meta.append(label);
     }
     meta.append(...attemptLabels(saved, question, result).map((label) => node("span", label)));
-    card.append(progress, meta, node("p", item.option == null ? question.stem : question.options[item.option - 1], "stem"));
+    card.append(progress, meta, richText(item.option == null ? question.stem : question.options[item.option - 1], "stem"));
     if (item.option != null) {
       const details = node("details", "", "details");
-      details.append(node("summary", "元の問題文を確認"), node("p", question.stem, "explanation-text"));
+      details.append(node("summary", "元の問題文を確認"), richText(question.stem, "explanation-text"));
       card.append(details);
     }
     if (isDescriptive(question)) {
@@ -1476,12 +1820,15 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
     const choices = node("div", "", "choices");
     const order = result?.order ?? (item.option == null ? shuffle(question.options.map((_, i) => i + 1)) : [true, false]);
-    const expected = item.option == null ? question.answer : question.notes.get(item.option).correct;
+    const expected = item.option == null ? null : question.notes.get(item.option).correct;
+    const choiceCorrect = (value) => item.option == null
+      ? question.acceptedAnswers.includes(value)
+      : value === expected;
     for (const [index, value] of order.entries()) {
       const label = item.option == null ? (index + 1) + ". " + question.options[value - 1] : (value ? "○ 正しい" : "× 誤り");
       const control = button(label, () => {
         if (session.result) return;
-        const correct = value === expected;
+        const correct = choiceCorrect(value);
         session.result = { correct, value, order };
         session.correct += Number(correct);
         saveAnswer(question.id, correct);
@@ -1491,7 +1838,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       }, "btn choice");
       if (result) {
         control.disabled = true;
-        if (value === expected) control.classList.add("right");
+        if (choiceCorrect(value)) control.classList.add("right");
         else if (value === result.value) control.classList.add("wrong");
       }
       choices.append(control);
@@ -1515,10 +1862,25 @@ document.addEventListener("DOMContentLoaded", async () => {
   $("book-status").textContent = CONFIG.bookStatus;
   const amazonUrl = text(CONFIG.amazonUrl).trim();
   if (amazonUrl.startsWith("https://")) {
-    const link = node("a", "Amazonで書籍を見る");
+    const link = node("a", "", "book-amazon");
     link.href = amazonUrl;
     link.target = "_blank";
     link.rel = "noopener";
+    const cover = coverAddress(text(book.bookCover).trim() || CONFIG.bookCover);
+    if (cover) {
+      const img = document.createElement("img");
+      img.className = "book-cover";
+      img.alt = "『" + CONFIG.bookName + "』の表紙";
+      img.referrerPolicy = "no-referrer";
+      const drop = () => img.remove();
+      img.addEventListener("error", drop);
+      img.addEventListener("load", () => {
+        if (img.naturalWidth < 8 || img.naturalHeight < 8) drop();
+      });
+      img.src = cover;
+      link.append(img);
+    }
+    link.append(node("span", "Amazonで書籍を見る"));
     const line = node("p");
     line.append(link);
     $("book").append(line);
@@ -1540,17 +1902,13 @@ document.addEventListener("DOMContentLoaded", async () => {
     $("sources").append(entry);
   }
   $("question-count").textContent = "収録 " + questions.size + " 問";
+  if (rounds.size) $("modes").classList.add("has-rounds");
   for (const [id, mode] of modes) {
     const control = button(mode.title, () => openMode(id), "mode");
     control.append(node("span", mode.description));
     control.value = id;
-    if (mode.field) control.setAttribute("aria-pressed", "false");
+    if (mode.field || mode.round) control.setAttribute("aria-pressed", "false");
     $("modes").append(control);
-  }
-  for (const field of CONFIG.fields) {
-    const option = node("option", field.name);
-    option.value = String(field.id);
-    $("field").append(option);
   }
   $("field-form").addEventListener("submit", (event) => {
     event.preventDefault();
@@ -1560,8 +1918,12 @@ document.addEventListener("DOMContentLoaded", async () => {
   $("daily").disabled = false;
   $("resume").addEventListener("click", () => {
     const saved = resumeSession();
-    if (saved) openSession(saved.key, saved.session);
-    else showHome();
+    if (!saved) {
+      showHome();
+      return;
+    }
+    if (saved.session.mode === "daily") dailyQuestion();
+    else start(saved.session.mode, saved.session.field);
   });
   $("home-link").addEventListener("click", (event) => {
     if (!active) return;
@@ -1574,13 +1936,16 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (active) showHome();
     window.scrollTo(0, 0);
   });
-  for (const id of ["random-choice", "random-ichi", "field-choice", "field-ichi"]) {
-    $("nav-" + id).addEventListener("click", (event) => {
+  for (const id of ["random-choice", "random-ichi", "field-choice", "field-ichi", "round-choice", "round-ichi"]) {
+    const link = $("nav-" + id);
+    if (!link || !modes.has(id)) continue;
+    link.hidden = false;
+    link.addEventListener("click", (event) => {
       event.preventDefault();
       // 途中で移動してもセッションは消さない。続きからは再開できる。
       if (active) showHome();
       openMode(id);
-      if (modes.get(id).field) $("practice").scrollIntoView({ block: "start" });
+      if (modes.get(id).field || modes.get(id).round) $("practice").scrollIntoView({ block: "start" });
     });
   }
   document.addEventListener("visibilitychange", () => {

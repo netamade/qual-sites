@@ -88,6 +88,22 @@ function amazonHref(url) {
   return parsed.href;
 }
 
+function normalizeCover(url) {
+  if (url.startsWith("https://")) {
+    let parsed;
+    try {
+      parsed = new URL(url);
+    } catch {
+      throw new Error("Invalid bookCover: " + url);
+    }
+    if (parsed.username || parsed.password) throw new Error("bookCover must not include credentials: " + url);
+    return parsed.href;
+  }
+  // サイト内の画像。data: や外部スキーム、親ディレクトリ参照は受け付けない。
+  if (!/^(?:[\w.-]+\/)*[\w.-]+$/.test(url)) throw new Error("Invalid bookCover path: " + url);
+  return url;
+}
+
 function siteOrigin(project) {
   if (!Number.isInteger(project) || project < 1) throw new Error("Invalid project number: " + project);
   return "https://sora-lab-" + project + ".pages.dev/";
@@ -184,6 +200,18 @@ for (const [slug, settings] of Object.entries(titles)) {
   } else {
     delete config.amazonUrl;
   }
+  if (typeof settings.bookStatus === "string" && settings.bookStatus.trim()) {
+    config.bookStatus = settings.bookStatus.trim();
+    config.bookStatusPinned = true;
+  }
+  if (typeof config.bookCover === "string" && config.bookCover.trim()) {
+    config.bookCover = normalizeCover(config.bookCover.trim());
+  } else {
+    delete config.bookCover;
+  }
+  const coverOrigin = typeof config.bookCover === "string" && config.bookCover.startsWith("https://")
+    ? new URL(config.bookCover).origin
+    : "";
   const pageTitle = config.title + " | 書籍連動 練習サイト";
   const configJSON = JSON.stringify(config, null, 2);
   const html = layout
@@ -206,6 +234,7 @@ for (const [slug, settings] of Object.entries(titles)) {
     "  Content-Security-Policy: default-src 'none'; script-src " + scripts.join(" ") +
       " https://challenges.cloudflare.com https://www.googletagmanager.com; style-src " + hash(style) +
       "; img-src 'self' data: https://sq-feedback-api.sola-labo.workers.dev https://www.google-analytics.com" +
+      (coverOrigin ? " " + coverOrigin : "") +
       "; connect-src 'self' https://sq-questions-api.sola-labo.workers.dev https://sq-feedback-api.sola-labo.workers.dev https://challenges.cloudflare.com https://www.google-analytics.com https://region1.google-analytics.com" +
       "; frame-src https://challenges.cloudflare.com; base-uri 'none'; frame-ancestors 'none'; form-action 'none'",
     "",

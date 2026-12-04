@@ -8,10 +8,14 @@ document.addEventListener("DOMContentLoaded", async () => {
   const data = await loadData();
   const book = isObject(data?.config) ? data.config : {};
   // data.js が差し替えられても、試験情報・公式リンク・記録の保存先は生成時の設定を使う。
+  // 書籍の状態文言は、サイト設定で明示したとき（bookStatusPinned）はそちらを優先する。
+  // data.js の bookStatus は API 再生成で古い定型文のまま残ることがある。
+  const siteStatus = text(fallbackConfig.bookStatus).trim();
+  const dataStatus = text(book.bookStatus).trim();
   const CONFIG = {
     ...fallbackConfig,
     bookName: text(book.bookName).trim() || fallbackConfig.bookName,
-    bookStatus: text(book.bookStatus).trim() || fallbackConfig.bookStatus
+    bookStatus: fallbackConfig.bookStatusPinned === true && siteStatus ? siteStatus : (dataStatus || siteStatus)
   };
   const $ = (id) => document.getElementById(id);
   const emptyMessage = data ? "問題は順次追加中です" : "問題データを読み込めませんでした。ページを再読み込みしてください。";
@@ -81,6 +85,140 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   function text(value) {
     return typeof value === "string" ? value : "";
+  }
+
+  // 問題文・解説は Markdown を正本にしたプレーンテキスト。表の行だけを表にし、他はそのまま出す。
+  // 中身は textContent だけで入れる（HTML として解釈しない）。
+  function tableCells(line) {
+    const trimmed = line.trim();
+    if (!trimmed.startsWith("|") || !trimmed.endsWith("|") || trimmed.length < 2) return null;
+    const cells = [];
+    let current = "";
+    const inner = trimmed.slice(1, -1);
+    for (let i = 0; i < inner.length; i++) {
+      const char = inner[i];
+      if (char === "\\" && inner[i + 1] === "|") {
+        current += "|";
+        i++;
+        continue;
+      }
+      if (char === "|") {
+        cells.push(current.trim());
+        current = "";
+        continue;
+      }
+      current += char;
+    }
+    cells.push(current.trim());
+    return cells.length >= 2 ? cells : null;
+  }
+
+  function columnAlign(cells) {
+    if (!cells) return null;
+    const align = [];
+    for (const cell of cells) {
+      if (!/^:?-{3,}:?$/.test(cell)) return null;
+      if (cell.startsWith(":") && cell.endsWith(":")) align.push("center");
+      else if (cell.endsWith(":")) align.push("right");
+      else align.push("left");
+    }
+    return align;
+  }
+
+  function markdownParts(value) {
+    const lines = String(value).replace(/\r\n/g, "\n").split("\n");
+    const parts = [];
+    let buffer = [];
+    const flush = () => {
+      if (!buffer.length) return;
+      parts.push({ type: "text", value: buffer.join("\n") });
+      buffer = [];
+    };
+    for (let i = 0; i < lines.length; i++) {
+      const header = tableCells(lines[i]);
+      const align = columnAlign(tableCells(lines[i + 1] ?? ""));
+      if (!header || !align || align.length !== header.length) {
+        buffer.push(lines[i]);
+        continue;
+      }
+      flush();
+      const rows = [];
+      i += 2;
+      while (i < lines.length) {
+        const row = tableCells(lines[i]);
+        if (!row) break;
+        rows.push(row);
+        i++;
+      }
+      i--;
+      parts.push({ type: "table", header, align, rows });
+    }
+    flush();
+    return parts;
+  }
+
+  function markdownTable(part) {
+    const wrap = node("div", "", "md-table-wrap");
+    wrap.tabIndex = 0;
+    wrap.setAttribute("role", "region");
+    wrap.setAttribute("aria-label", "表。横に長いときはスクロールできます");
+    const table = document.createElement("table");
+    table.className = "md-table";
+    const head = document.createElement("thead");
+    const headRow = document.createElement("tr");
+    part.header.forEach((cell, index) => {
+      const th = document.createElement("th");
+      th.scope = "col";
+      th.textContent = cell;
+      const align = part.align[index];
+      if (align === "right" || align === "center") th.classList.add("align-" + align);
+      headRow.append(th);
+    });
+    head.append(headRow);
+    const body = document.createElement("tbody");
+    for (const row of part.rows) {
+      const tr = document.createElement("tr");
+      part.header.forEach((_, index) => {
+        const td = document.createElement("td");
+        td.textContent = row[index] ?? "";
+        const align = part.align[index];
+        if (align === "right" || align === "center") td.classList.add("align-" + align);
+        tr.append(td);
+      });
+      body.append(tr);
+    }
+    table.append(head, body);
+    wrap.append(table);
+    return wrap;
+  }
+
+  function richText(value, className) {
+    const parts = markdownParts(value);
+    if (!parts.some((part) => part.type === "table")) return node("p", value, className);
+    const box = node("div", "", className + " md-rich");
+    for (const part of parts) {
+      if (part.type === "text") {
+        if (!part.value) continue;
+        box.append(node("p", part.value, "md-text"));
+      } else box.append(markdownTable(part));
+    }
+    return box;
+  }
+
+  function coverAddress(value) {
+    const raw = text(value).trim();
+    if (!raw) return "";
+    if (raw.startsWith("https://")) {
+      try {
+        const url = new URL(raw);
+        if (url.username || url.password) return "";
+        return url.href;
+      } catch {
+        return "";
+      }
+    }
+    if (!/^(?:[\w.-]+\/)*[\w.-]+$/.test(raw)) return "";
+    return raw;
   }
 
   function numberOrText(value) {
@@ -367,7 +505,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
     $("score-answered").textContent = String(answered);
     $("score-rate").textContent = attempts ? Math.round(correct / attempts * 100) + "%" : "—";
-    $("score-mastery").textContent = questions.size ? Math.round(mastered / questions.size * 100) + "%" : "—";
+    $("score-mastery").textContent = answered ? Math.round(mastered / answered * 100) + "%" : "—";
   }
 
   function renderStats() {
@@ -391,7 +529,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       return row;
     }));
     $("radar-note").textContent = rows.some((stat) => stat.answered)
-      ? "習熟度 = 最新解答が正解の問題数 ÷ 収録数"
+      ? "最新正答率 = 最新解答が正解の問題数 ÷ 解答済み数\n（未解答の分野は0）"
       : "まだ学習データがありません";
     drawRadar(rows);
     renderScorebar();
@@ -436,7 +574,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     ctx.fillStyle = "#50635e";
     rows.forEach((_, i) => ctx.fillText(String(i + 1), ...point(i, 1.13)));
     if (rows.some((stat) => stat.answered)) {
-      const values = rows.map((stat) => stat.total ? stat.correct / stat.total : 0);
+      const values = rows.map((stat) => stat.answered ? stat.correct / stat.answered : 0);
       polygon(values);
       ctx.fillStyle = CONFIG.theme + "38";
       ctx.fill();
@@ -759,7 +897,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     feedback.append(mark, verdict);
     if (item.option == null && question.explanation.summary) {
       feedback.append(node("p", "解説本文の番号は、並べ替え前の肢番号です。", "muted"));
-      feedback.append(node("p", question.explanation.summary, "explanation-text"));
+      feedback.append(richText(question.explanation.summary, "explanation-text"));
     }
     const notes = node("ul");
     const order = item.option == null ? result.order : [item.option];
@@ -771,9 +909,9 @@ document.addEventListener("DOMContentLoaded", async () => {
         ? "選択肢 " + (index + 1) + "（元の肢 " + no + (no === question.answer ? "・正解" : "") + "）"
         : "解説";
       line.append(node("strong", label));
-      if (note.wrong_part) line.append(node("p", "×箇所　" + note.wrong_part, "explanation-text"));
-      if (note.reason) line.append(node("p", "×理由　" + note.reason, "explanation-text"));
-      if (note.text) line.append(node("p", note.text, "explanation-text"));
+      if (note.wrong_part) line.append(richText("×箇所　" + note.wrong_part, "explanation-text"));
+      if (note.reason) line.append(richText("×理由　" + note.reason, "explanation-text"));
+      if (note.text) line.append(richText(note.text, "explanation-text"));
       notes.append(line);
     }
     if (notes.children.length) feedback.append(notes);
@@ -992,19 +1130,19 @@ document.addEventListener("DOMContentLoaded", async () => {
     feedback.tabIndex = -1;
     feedback.append(node("h3", "模範解答"));
     if (question.modelAnswer) {
-      feedback.append(node("p", question.modelAnswer, "explanation-text"));
+      feedback.append(richText(question.modelAnswer, "explanation-text"));
     }
     if (question.acceptableRange) {
       feedback.append(node("h3", "許容範囲"));
-      feedback.append(node("p", question.acceptableRange, "explanation-text"));
+      feedback.append(richText(question.acceptableRange, "explanation-text"));
     }
     if (question.scoring) {
       feedback.append(node("h3", "採点ポイント"));
-      feedback.append(node("p", question.scoring, "explanation-text"));
+      feedback.append(richText(question.scoring, "explanation-text"));
     }
     if (question.explanation.summary) {
       feedback.append(node("h3", "解説"));
-      feedback.append(node("p", question.explanation.summary, "explanation-text"));
+      feedback.append(richText(question.explanation.summary, "explanation-text"));
     }
     const legalBasis = list(question.explanation.legal_basis);
     if (legalBasis.length) {
@@ -1087,10 +1225,10 @@ document.addEventListener("DOMContentLoaded", async () => {
       meta.append(label);
     }
     meta.append(...attemptLabels(saved, question, result).map((label) => node("span", label)));
-    card.append(progress, meta, node("p", item.option == null ? question.stem : question.options[item.option - 1], "stem"));
+    card.append(progress, meta, richText(item.option == null ? question.stem : question.options[item.option - 1], "stem"));
     if (item.option != null) {
       const details = node("details", "", "details");
-      details.append(node("summary", "元の問題文を確認"), node("p", question.stem, "explanation-text"));
+      details.append(node("summary", "元の問題文を確認"), richText(question.stem, "explanation-text"));
       card.append(details);
     }
     if (isDescriptive(question)) {
@@ -1181,10 +1319,25 @@ document.addEventListener("DOMContentLoaded", async () => {
   $("book-status").textContent = CONFIG.bookStatus;
   const amazonUrl = text(CONFIG.amazonUrl).trim();
   if (amazonUrl.startsWith("https://")) {
-    const link = node("a", "Amazonで書籍を見る");
+    const link = node("a", "", "book-amazon");
     link.href = amazonUrl;
     link.target = "_blank";
     link.rel = "noopener";
+    const cover = coverAddress(text(book.bookCover).trim() || CONFIG.bookCover);
+    if (cover) {
+      const img = document.createElement("img");
+      img.className = "book-cover";
+      img.alt = "『" + CONFIG.bookName + "』の表紙";
+      img.referrerPolicy = "no-referrer";
+      const drop = () => img.remove();
+      img.addEventListener("error", drop);
+      img.addEventListener("load", () => {
+        if (img.naturalWidth < 8 || img.naturalHeight < 8) drop();
+      });
+      img.src = cover;
+      link.append(img);
+    }
+    link.append(node("span", "Amazonで書籍を見る"));
     const line = node("p");
     line.append(link);
     $("book").append(line);

@@ -996,15 +996,55 @@ document.addEventListener("DOMContentLoaded", async () => {
     return unusedChoiceQuestions(session).length > 0 || Boolean(session.pendingRetries?.length);
   }
 
-  function advanceSession() {
-    const { session } = active;
+  function advanceSessionState(session) {
     if (session.position < session.items.length) {
       session.position++;
       session.result = null;
     }
     if (session.mode === "daily" && session.position >= session.items.length) appendDailyQuestion(session);
+  }
+
+  function advanceSession() {
+    advanceSessionState(active.session);
     storeSession();
     renderQuiz(true);
+  }
+
+  // 選択肢を選んだ直後は result が残り、復元すると解説まで出た状態になる。
+  // 自己評価前の記述式は途中なので、そのまま戻す。
+  function settledResult(session) {
+    const result = session.result;
+    if (!isObject(result) || session.position >= session.items.length) return false;
+    const question = questions.get(session.items[session.position].id);
+    return !isDescriptive(question) || typeof result.correct === "boolean";
+  }
+
+  function skipSettledResult(session) {
+    if (settledResult(session)) advanceSessionState(session);
+    return session;
+  }
+
+  function sessionHasQuestion(session) {
+    return session.position < session.items.length || hasAnotherQuestion(session);
+  }
+
+  function discardSession(key) {
+    storage.remove(key);
+    if (storage.read("resume") === key) storage.remove("resume");
+  }
+
+  // 復元時は解答済みの問題を出さず、次の未解答から再開する。続きが無ければ破棄する。
+  function openSavedSession(mode, field = "") {
+    const key = sessionKey(mode, field);
+    const saved = currentSession(mode, field);
+    if (!saved) return false;
+    const session = skipSettledResult(saved);
+    if (!sessionHasQuestion(session)) {
+      discardSession(key);
+      return false;
+    }
+    openSession(key, session);
+    return true;
   }
 
   function attemptLabels(saved, question, result) {
@@ -1026,11 +1066,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   function start(mode, field = "") {
     const key = sessionKey(mode, field);
-    const previous = currentSession(mode, field);
-    if (previous && previous.position < previous.items.length) {
-      openSession(key, previous);
-      return;
-    }
+    if (openSavedSession(mode, field)) return;
     const eligible = [...questions.values()].filter((question) => {
       if (field && field !== question.field) return false;
       if (!field && isDescriptive(question)) return false;
@@ -1051,11 +1087,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   function dailyQuestion() {
     const key = sessionKey("daily");
-    const existing = currentSession("daily");
-    if (existing) {
-      openSession(key, existing);
-      return;
-    }
+    if (openSavedSession("daily")) return;
     if (!questions.size) {
       notice(emptyMessage, true);
       return;
@@ -1584,8 +1616,12 @@ document.addEventListener("DOMContentLoaded", async () => {
   $("daily").disabled = false;
   $("resume").addEventListener("click", () => {
     const saved = resumeSession();
-    if (saved) openSession(saved.key, saved.session);
-    else showHome();
+    if (!saved) {
+      showHome();
+      return;
+    }
+    if (saved.session.mode === "daily") dailyQuestion();
+    else start(saved.session.mode, saved.session.field);
   });
   $("home-link").addEventListener("click", (event) => {
     if (!active) return;

@@ -78,6 +78,7 @@
     .section-head p, .muted { color: var(--muted); }
     .home-section { margin-top: 26px; }
     .mode-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+    .mode-grid.has-rounds { grid-template-columns: repeat(3, minmax(0, 1fr)); }
     .mode {
       display: flex; align-items: flex-start; flex-direction: column; gap: 7px; min-height: 112px;
       text-align: left; background: white; color: var(--ink); border: 3px solid var(--ink);
@@ -178,7 +179,7 @@
     .fb-batsu{width:64px;height:64px}
     @keyframes fb-pop{0%{transform:scale(.4);opacity:0}70%{transform:scale(1.12)}100%{transform:scale(1);opacity:1}}
     @media (prefers-reduced-motion: reduce){.fb-mark{animation:none}.btn,.mode{transition:none}}
-    @media (max-width: 760px) { .mode-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 760px) { .mode-grid, .mode-grid.has-rounds { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
     @media (max-width: 600px) {
       .hero, .dashboard { grid-template-columns: minmax(0, 1fr); }
       .hero { box-shadow: 5px 5px 0 var(--ink); }
@@ -233,9 +234,9 @@
         <div class="mode-grid" id="modes"></div>
         <form class="picker" id="field-form" hidden>
           <div class="actions">
-            <label for="field">分野</label>
+            <label for="field" id="picker-label">分野</label>
             <select id="field" required></select>
-            <button class="btn primary">この分野で練習</button>
+            <button class="btn primary" id="picker-submit">この分野で練習</button>
           </div>
         </form>
         <p id="practice-notice" class="notice" role="status">問題データを読み込み中です</p>
@@ -274,6 +275,8 @@
         <a href="#practice" id="nav-random-ichi">ランダム一問一答</a>
         <a href="#practice" id="nav-field-choice">分野別択一</a>
         <a href="#practice" id="nav-field-ichi">分野別一問一答</a>
+        <a href="#practice" id="nav-round-choice" hidden>実施回別択一</a>
+        <a href="#practice" id="nav-round-ichi" hidden>実施回別一問一答</a>
       </nav>
       <div id="storage-status" role="status">学習記録はこのブラウザーに保存されます。</div>
     </div>

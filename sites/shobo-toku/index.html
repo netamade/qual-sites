@@ -1853,13 +1853,31 @@ document.addEventListener("DOMContentLoaded", async () => {
   $("book-subtitle").textContent = "『" + CONFIG.bookName + "』連動 練習サイト";
   $("book-name").textContent = "『" + CONFIG.bookName + "』";
   $("book-status").textContent = CONFIG.bookStatus;
-  const amazonUrl = text(CONFIG.amazonUrl).trim();
-  if (amazonUrl.startsWith("https://")) {
+  const bookLinks = [];
+  if (Array.isArray(CONFIG.amazonLinks)) {
+    for (const entry of CONFIG.amazonLinks) {
+      const url = text(entry?.url).trim();
+      if (url.startsWith("https://")) {
+        bookLinks.push({
+          url,
+          label: text(entry?.label).trim() || "Amazonで書籍を見る",
+          cover: entry?.cover
+        });
+      }
+    }
+  }
+  if (!bookLinks.length) {
+    const amazonUrl = text(CONFIG.amazonUrl).trim();
+    if (amazonUrl.startsWith("https://")) {
+      bookLinks.push({ url: amazonUrl, label: "Amazonで書籍を見る", cover: CONFIG.bookCover });
+    }
+  }
+  for (const bookLink of bookLinks) {
     const link = node("a", "", "book-amazon");
-    link.href = amazonUrl;
+    link.href = bookLink.url;
     link.target = "_blank";
     link.rel = "noopener";
-    const cover = coverAddress(text(book.bookCover).trim() || CONFIG.bookCover);
+    const cover = coverAddress(text(book.bookCover).trim() || bookLink.cover);
     if (cover) {
       const img = document.createElement("img");
       img.className = "book-cover";
@@ -1873,7 +1891,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       img.src = cover;
       link.append(img);
     }
-    link.append(node("span", "Amazonで書籍を見る"));
+    link.append(node("span", bookLink.label));
     const line = node("p");
     line.append(link);
     $("book").append(line);

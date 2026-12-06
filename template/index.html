@@ -109,6 +109,16 @@
     .dashboard { display: grid; grid-template-columns: minmax(220px, 1fr) minmax(0, 1.3fr); gap: 20px; align-items: start; }
     .chart { display: grid; justify-items: center; text-align: center; align-self: center; width: 100%; margin: 0; }
     #radar-note { width: min(100%, 28em); white-space: pre-line; }
+    .radar-legend {
+      display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 14px;
+      margin: 8px 0 0; padding: 0; list-style: none; font-size: .85rem; font-weight: 800;
+    }
+    .radar-legend li { display: inline-flex; align-items: center; gap: 6px; }
+    .radar-legend .swatch {
+      width: 1.15em; height: .72em; border: 2px solid var(--ink); border-radius: 2px;
+    }
+    .swatch-accuracy { background: var(--accent); }
+    .swatch-progress { background: #666; }
     canvas { display: block; width: min(100%, 300px); height: auto; }
     .stats { width: 100%; border-collapse: collapse; font-size: .9rem; }
     .stats th, .stats td { padding: 7px 5px; text-align: left; border-bottom: 1px solid var(--line); }
@@ -131,6 +141,7 @@
     .scorebar { background: var(--surface); border-bottom: 3px solid var(--ink); }
     .scorebar .wrap { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; min-height: 46px; padding-block: 8px; font-weight: 800; }
     .scorebar strong { font-weight: 900; }
+    .footer-prompt { margin: 0 0 8px; color: var(--ink); font-weight: 800; }
     .footer-nav { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 0 0 10px; }
     .footer-nav a { color: var(--ink); font-weight: 800; }
     .quiz { max-width: 790px; margin: auto; }
@@ -227,8 +238,9 @@
   <section class="scorebar" id="scorebar" aria-label="成績">
     <div class="wrap">
       <span>解いた問題数 <strong id="score-answered">0</strong></span>
-      <span>正答率 <strong id="score-rate">—</strong></span>
-      <span>最新正答率 <strong id="score-mastery">—</strong></span>
+      <span>正答率 <strong id="score-mastery">—</strong></span>
+      <span>進捗率 <strong id="score-progress">—</strong></span>
+      <span>通算正答率 <strong id="score-rate">—</strong></span>
     </div>
   </section>
   <main class="wrap">
@@ -268,14 +280,18 @@
         <p id="practice-notice" class="notice" role="status">問題データを読み込み中です</p>
       </section>
       <section id="learning" class="home-section card" aria-labelledby="learning-title">
-        <div class="section-head"><h2 id="learning-title">学習状況</h2><p>分野ごとの最新正答率</p></div>
+        <div class="section-head"><h2 id="learning-title">学習状況</h2><p>分野ごとの正答率と進捗率</p></div>
         <div class="dashboard">
           <figure class="chart">
             <canvas id="radar" width="600" height="600" aria-hidden="true"></canvas>
+            <ul class="radar-legend">
+              <li><span class="swatch swatch-accuracy" aria-hidden="true"></span>正答率</li>
+              <li><span class="swatch swatch-progress" aria-hidden="true"></span>進捗率</li>
+            </ul>
             <figcaption id="radar-note" class="muted"></figcaption>
           </figure>
           <table class="stats" aria-label="分野別学習状況">
-            <thead><tr><th scope="col">分野</th><th scope="col">解答済み</th><th scope="col">正答率</th></tr></thead>
+            <thead><tr><th scope="col">分野</th><th scope="col">解答済み</th><th scope="col">正答率</th><th scope="col">進捗率</th></tr></thead>
             <tbody id="field-stats"></tbody>
           </table>
         </div>
@@ -295,6 +311,7 @@
   </main>
   <footer>
     <div class="wrap">
+      <p id="footer-prompt" class="footer-prompt">解き方を選べます</p>
       <nav class="footer-nav" aria-label="練習メニュー">
         <a href="./" id="nav-top">トップへ</a>
         <a href="#practice" id="nav-random-choice">ランダム択一</a>

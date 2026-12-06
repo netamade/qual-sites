@@ -5,6 +5,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>マンション維持修繕技術者 | 書籍連動 練習サイト</title>
+  <meta name="description" content="マンション維持修繕技術者の書籍連動練習サイトです。書籍と同じ問題で、択一と一問一答の練習ができます。">
+  <link rel="canonical" href="https://sora-lab-434.pages.dev/">
+  <meta property="og:title" content="マンション維持修繕技術者 | 書籍連動 練習サイト">
+  <meta property="og:description" content="マンション維持修繕技術者の書籍連動練習サイトです。書籍と同じ問題で、択一と一問一答の練習ができます。">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://sora-lab-434.pages.dev/">
   <!-- Google tag (gtag.js) -->
   <script async src="https://www.googletagmanager.com/gtag/js?id=G-427LYMZPY7"></script>
   <script>
@@ -320,30 +326,62 @@ const FEEDBACK_API = "https://sq-feedback-api.sola-labo.workers.dev";
 const TURNSTILE_SITE_KEY = "0x4AAAAAAGBlMJsZ80NAuYbZ";
 document.addEventListener("DOMContentLoaded", async () => {
   const fallbackConfig = {
-  "bookName": "マンション維持修繕技術者 オリジナル問題集",
-  "bookStatus": "書籍は発刊準備中",
+  "bookName": "マンション維持修繕技術者 過去問題集 厳選: 令和9年度版",
+  "bookStatus": "書籍は発刊済みです",
   "storagePrefix": "book:ishuu:",
-  "public": false,
+  "public": true,
   "project": 434,
   "title": "マンション維持修繕技術者",
   "examName": "マンション維持修繕技術者試験",
   "theme": "#765134",
   "fields": [
     {
-      "id": 1,
-      "name": "マンション概論・一般建築"
+      "id": "f1",
+      "name": "マンションの劣化の概要"
     },
     {
-      "id": 2,
-      "name": "維持保全・調査診断・修繕設計"
+      "id": "f2",
+      "name": "調査診断と判定手法"
     },
     {
-      "id": 3,
-      "name": "修繕工事の施工・監理"
+      "id": "f3",
+      "name": "修繕設計業務"
     },
     {
-      "id": 4,
-      "name": "修繕に関わる法令"
+      "id": "f4",
+      "name": "修繕工事の施工監理手法"
+    },
+    {
+      "id": "f5",
+      "name": "マンション設備の基礎知識"
+    },
+    {
+      "id": "f6",
+      "name": "設備調査診断と判定手法"
+    },
+    {
+      "id": "f7",
+      "name": "設備修繕設計業務"
+    },
+    {
+      "id": "f8",
+      "name": "設備工事の施工監理手法"
+    },
+    {
+      "id": "f9",
+      "name": "マンション修繕に関わる法律等の知識"
+    }
+  ],
+  "amazonLinks": [
+    {
+      "label": "Amazonで Kindle版を見る（¥1,250）",
+      "url": "https://www.amazon.co.jp/dp/B0HTK9MX34?tag=koiketto-22",
+      "cover": "book-cover.jpg"
+    },
+    {
+      "label": "Amazonで 紙版を見る（税込¥3,850）",
+      "url": "https://www.amazon.co.jp/dp/B0HV1LSFSY?tag=koiketto-22",
+      "cover": "book-cover.jpg"
     }
   ],
   "exams": [
@@ -362,7 +400,8 @@ document.addEventListener("DOMContentLoaded", async () => {
       "https://www.kanrikyo.or.jp/iji/iji_R08/2026report.pdf"
     ]
   ],
-  "tool": "qual-ishuu"
+  "tool": "qual-ishuu",
+  "bookStatusPinned": true
 };
   const data = await loadData();
   const book = isObject(data?.config) ? data.config : {};
@@ -1856,13 +1895,31 @@ document.addEventListener("DOMContentLoaded", async () => {
   $("book-subtitle").textContent = "『" + CONFIG.bookName + "』連動 練習サイト";
   $("book-name").textContent = "『" + CONFIG.bookName + "』";
   $("book-status").textContent = CONFIG.bookStatus;
-  const amazonUrl = text(CONFIG.amazonUrl).trim();
-  if (amazonUrl.startsWith("https://")) {
+  const bookLinks = [];
+  if (Array.isArray(CONFIG.amazonLinks)) {
+    for (const entry of CONFIG.amazonLinks) {
+      const url = text(entry?.url).trim();
+      if (url.startsWith("https://")) {
+        bookLinks.push({
+          url,
+          label: text(entry?.label).trim() || "Amazonで書籍を見る",
+          cover: entry?.cover
+        });
+      }
+    }
+  }
+  if (!bookLinks.length) {
+    const amazonUrl = text(CONFIG.amazonUrl).trim();
+    if (amazonUrl.startsWith("https://")) {
+      bookLinks.push({ url: amazonUrl, label: "Amazonで書籍を見る", cover: CONFIG.bookCover });
+    }
+  }
+  for (const bookLink of bookLinks) {
     const link = node("a", "", "book-amazon");
-    link.href = amazonUrl;
+    link.href = bookLink.url;
     link.target = "_blank";
     link.rel = "noopener";
-    const cover = coverAddress(text(book.bookCover).trim() || CONFIG.bookCover);
+    const cover = coverAddress(text(book.bookCover).trim() || bookLink.cover);
     if (cover) {
       const img = document.createElement("img");
       img.className = "book-cover";
@@ -1876,7 +1933,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       img.src = cover;
       link.append(img);
     }
-    link.append(node("span", "Amazonで書籍を見る"));
+    link.append(node("span", bookLink.label));
     const line = node("p");
     line.append(link);
     $("book").append(line);

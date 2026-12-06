@@ -200,6 +200,20 @@ for (const [slug, settings] of Object.entries(titles)) {
   } else {
     delete config.amazonUrl;
   }
+  if (Array.isArray(config.amazonLinks) && config.amazonLinks.length) {
+    config.amazonLinks = config.amazonLinks.map((link) => {
+      const normalized = {
+        label: String(link?.label ?? "").trim(),
+        url: amazonHref(String(link?.url ?? ""))
+      };
+      if (typeof link?.cover === "string" && link.cover.trim()) {
+        normalized.cover = normalizeCover(link.cover.trim());
+      }
+      return normalized;
+    });
+  } else {
+    delete config.amazonLinks;
+  }
   if (typeof settings.bookStatus === "string" && settings.bookStatus.trim()) {
     config.bookStatus = settings.bookStatus.trim();
     config.bookStatusPinned = true;
@@ -209,9 +223,18 @@ for (const [slug, settings] of Object.entries(titles)) {
   } else {
     delete config.bookCover;
   }
-  const coverOrigin = typeof config.bookCover === "string" && config.bookCover.startsWith("https://")
-    ? new URL(config.bookCover).origin
-    : "";
+  const coverOrigins = new Set();
+  if (typeof config.bookCover === "string" && config.bookCover.startsWith("https://")) {
+    coverOrigins.add(new URL(config.bookCover).origin);
+  }
+  if (Array.isArray(config.amazonLinks)) {
+    for (const link of config.amazonLinks) {
+      if (typeof link.cover === "string" && link.cover.startsWith("https://")) {
+        coverOrigins.add(new URL(link.cover).origin);
+      }
+    }
+  }
+  const coverOrigin = [...coverOrigins].join(" ");
   const pageTitle = config.title + " | 書籍連動 練習サイト";
   const configJSON = JSON.stringify(config, null, 2);
   const html = layout

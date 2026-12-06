@@ -610,8 +610,15 @@ document.addEventListener("DOMContentLoaded", async () => {
       mastered += Number(answer.lastCorrect);
     }
     $("score-answered").textContent = String(answered);
+    // 通算正答率は全解答回数。正答率・進捗率は最新解答1問につき1件で、レーダーと同じ定義。
     $("score-rate").textContent = attempts ? Math.round(correct / attempts * 100) + "%" : "—";
-    $("score-mastery").textContent = answered ? Math.round(mastered / answered * 100) + "%" : "—";
+    if (!questions.size) {
+      $("score-mastery").textContent = "—";
+      $("score-progress").textContent = "—";
+    } else {
+      $("score-mastery").textContent = (answered ? Math.round(mastered / answered * 100) : 0) + "%";
+      $("score-progress").textContent = Math.round(answered / questions.size * 100) + "%";
+    }
   }
 
   function renderStats() {
@@ -626,17 +633,20 @@ document.addEventListener("DOMContentLoaded", async () => {
       stat.correct += Number(answer.lastCorrect);
     }
     const rows = [...stats.values()];
+    const rate = (part, whole) => whole ? Math.round(part / whole * 100) + "%" : "0%";
     $("field-stats").replaceChildren(...rows.map((stat, index) => {
       const row = node("tr");
       const heading = node("th", (index + 1) + "　" + stat.name);
       heading.scope = "row";
       row.append(heading, node("td", stat.answered + " / " + stat.total),
-        node("td", stat.answered ? Math.round(stat.correct / stat.answered * 100) + "%" : "—"));
+        node("td", rate(stat.correct, stat.answered)),
+        node("td", rate(stat.answered, stat.total)));
       return row;
     }));
+    const definition = "正答率 = 正解数 ÷ 解答済み数\n進捗率 = 解答済み数 ÷ 収録数";
     $("radar-note").textContent = rows.some((stat) => stat.answered)
-      ? "最新正答率 = 最新解答が正解の問題数 ÷ 解答済み数\n（未解答の分野は0）"
-      : "まだ学習データがありません";
+      ? definition
+      : "まだ学習データがありません\n" + definition;
     drawRadar(rows);
     renderScorebar();
   }
@@ -660,6 +670,23 @@ document.addEventListener("DOMContentLoaded", async () => {
       });
       ctx.closePath();
     }
+    function fillSeries(values, fill) {
+      polygon(values);
+      ctx.fillStyle = fill;
+      ctx.fill();
+    }
+    function strokeSeries(values, stroke) {
+      polygon(values);
+      ctx.strokeStyle = stroke;
+      ctx.lineWidth = 4;
+      ctx.stroke();
+      ctx.fillStyle = stroke;
+      values.forEach((value, i) => {
+        ctx.beginPath();
+        ctx.arc(...point(i, value), 5, 0, 2 * Math.PI);
+        ctx.fill();
+      });
+    }
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     ctx.lineWidth = 2;
     ctx.strokeStyle = "#cddad4";
@@ -679,21 +706,14 @@ document.addEventListener("DOMContentLoaded", async () => {
     ctx.textBaseline = "middle";
     ctx.fillStyle = "#50635e";
     rows.forEach((_, i) => ctx.fillText(String(i + 1), ...point(i, 1.13)));
-    if (rows.some((stat) => stat.answered)) {
-      const values = rows.map((stat) => stat.answered ? stat.correct / stat.answered : 0);
-      polygon(values);
-      ctx.fillStyle = CONFIG.theme + "38";
-      ctx.fill();
-      ctx.strokeStyle = CONFIG.theme;
-      ctx.lineWidth = 4;
-      ctx.stroke();
-      ctx.fillStyle = CONFIG.theme;
-      values.forEach((value, i) => {
-        ctx.beginPath();
-        ctx.arc(...point(i, value), 5, 0, 2 * Math.PI);
-        ctx.fill();
-      });
-    }
+    if (!rows.some((stat) => stat.total > 0 || stat.answered > 0)) return;
+    // 塗りを先、線を後。未解答の分野は正答率・進捗率とも0（中心）。
+    const progress = rows.map((stat) => stat.total ? stat.answered / stat.total : 0);
+    const accuracy = rows.map((stat) => stat.answered ? stat.correct / stat.answered : 0);
+    fillSeries(progress, "#66666638");
+    fillSeries(accuracy, CONFIG.theme + "38");
+    strokeSeries(progress, "#666666");
+    strokeSeries(accuracy, CONFIG.theme);
   }
 
   function notice(message, focus = false) {
@@ -1044,6 +1064,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     $("home-nav").hidden = true;
     $("quiz").hidden = false;
     renderQuiz(true);
+    syncFooter();
   }
 
   function showHome() {
@@ -1057,6 +1078,26 @@ document.addEventListener("DOMContentLoaded", async () => {
     const resume = $("resume");
     resume.hidden = !saved;
     if (saved) resume.textContent = "続きから · " + modeTitle(saved.session);
+    syncFooter();
+  }
+
+  function footerPromptText(mode) {
+    if (mode === "daily" || mode === "random-choice" || mode === "random-ichi") {
+      return "ランダムから別の解き方をしたい人はこちら";
+    }
+    const title = modes.get(mode)?.title;
+    if (!title) return "解き方を選べます";
+    return title + "に飽きたら、こちらはどうですか";
+  }
+
+  function syncFooter() {
+    const mode = active?.session?.mode ?? "";
+    $("footer-prompt").textContent = footerPromptText(mode);
+    for (const id of ["random-choice", "random-ichi", "field-choice", "field-ichi", "round-choice", "round-ichi"]) {
+      const link = $("nav-" + id);
+      if (!link) continue;
+      link.hidden = !modes.has(id) || id === mode;
+    }
   }
 
   function makeExplanation(question, item, result) {

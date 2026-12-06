@@ -108,6 +108,16 @@
     .dashboard { display: grid; grid-template-columns: minmax(220px, 1fr) minmax(0, 1.3fr); gap: 20px; align-items: start; }
     .chart { display: grid; justify-items: center; text-align: center; align-self: center; width: 100%; margin: 0; }
     #radar-note { width: min(100%, 28em); white-space: pre-line; }
+    .radar-legend {
+      display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 14px;
+      margin: 8px 0 0; padding: 0; list-style: none; font-size: .85rem; font-weight: 800;
+    }
+    .radar-legend li { display: inline-flex; align-items: center; gap: 6px; }
+    .radar-legend .swatch {
+      width: 1.15em; height: .72em; border: 2px solid var(--ink); border-radius: 2px;
+    }
+    .swatch-accuracy { background: var(--accent); }
+    .swatch-progress { background: #666; }
     canvas { display: block; width: min(100%, 300px); height: auto; }
     .stats { width: 100%; border-collapse: collapse; font-size: .9rem; }
     .stats th, .stats td { padding: 7px 5px; text-align: left; border-bottom: 1px solid var(--line); }
@@ -130,6 +140,7 @@
     .scorebar { background: var(--surface); border-bottom: 3px solid var(--ink); }
     .scorebar .wrap { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; min-height: 46px; padding-block: 8px; font-weight: 800; }
     .scorebar strong { font-weight: 900; }
+    .footer-prompt { margin: 0 0 8px; color: var(--ink); font-weight: 800; }
     .footer-nav { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 0 0 10px; }
     .footer-nav a { color: var(--ink); font-weight: 800; }
     .quiz { max-width: 790px; margin: auto; }
@@ -226,8 +237,9 @@
   <section class="scorebar" id="scorebar" aria-label="成績">
     <div class="wrap">
       <span>解いた問題数 <strong id="score-answered">0</strong></span>
-      <span>正答率 <strong id="score-rate">—</strong></span>
-      <span>最新正答率 <strong id="score-mastery">—</strong></span>
+      <span>正答率 <strong id="score-mastery">—</strong></span>
+      <span>進捗率 <strong id="score-progress">—</strong></span>
+      <span>通算正答率 <strong id="score-rate">—</strong></span>
     </div>
   </section>
   <main class="wrap">
@@ -267,14 +279,18 @@
         <p id="practice-notice" class="notice" role="status">問題データを読み込み中です</p>
       </section>
       <section id="learning" class="home-section card" aria-labelledby="learning-title">
-        <div class="section-head"><h2 id="learning-title">学習状況</h2><p>分野ごとの最新正答率</p></div>
+        <div class="section-head"><h2 id="learning-title">学習状況</h2><p>分野ごとの正答率と進捗率</p></div>
         <div class="dashboard">
           <figure class="chart">
             <canvas id="radar" width="600" height="600" aria-hidden="true"></canvas>
+            <ul class="radar-legend">
+              <li><span class="swatch swatch-accuracy" aria-hidden="true"></span>正答率</li>
+              <li><span class="swatch swatch-progress" aria-hidden="true"></span>進捗率</li>
+            </ul>
             <figcaption id="radar-note" class="muted"></figcaption>
           </figure>
           <table class="stats" aria-label="分野別学習状況">
-            <thead><tr><th scope="col">分野</th><th scope="col">解答済み</th><th scope="col">正答率</th></tr></thead>
+            <thead><tr><th scope="col">分野</th><th scope="col">解答済み</th><th scope="col">正答率</th><th scope="col">進捗率</th></tr></thead>
             <tbody id="field-stats"></tbody>
           </table>
         </div>
@@ -294,6 +310,7 @@
   </main>
   <footer>
     <div class="wrap">
+      <p id="footer-prompt" class="footer-prompt">解き方を選べます</p>
       <nav class="footer-nav" aria-label="練習メニュー">
         <a href="./" id="nav-top">トップへ</a>
         <a href="#practice" id="nav-random-choice">ランダム択一</a>
@@ -985,8 +1002,15 @@ document.addEventListener("DOMContentLoaded", async () => {
       mastered += Number(answer.lastCorrect);
     }
     $("score-answered").textContent = String(answered);
+    // 通算正答率は全解答回数。正答率・進捗率は最新解答1問につき1件で、レーダーと同じ定義。
     $("score-rate").textContent = attempts ? Math.round(correct / attempts * 100) + "%" : "—";
-    $("score-mastery").textContent = answered ? Math.round(mastered / answered * 100) + "%" : "—";
+    if (!questions.size) {
+      $("score-mastery").textContent = "—";
+      $("score-progress").textContent = "—";
+    } else {
+      $("score-mastery").textContent = (answered ? Math.round(mastered / answered * 100) : 0) + "%";
+      $("score-progress").textContent = Math.round(answered / questions.size * 100) + "%";
+    }
   }
 
   function renderStats() {
@@ -1001,17 +1025,20 @@ document.addEventListener("DOMContentLoaded", async () => {
       stat.correct += Number(answer.lastCorrect);
     }
     const rows = [...stats.values()];
+    const rate = (part, whole) => whole ? Math.round(part / whole * 100) + "%" : "0%";
     $("field-stats").replaceChildren(...rows.map((stat, index) => {
       const row = node("tr");
       const heading = node("th", (index + 1) + "　" + stat.name);
       heading.scope = "row";
       row.append(heading, node("td", stat.answered + " / " + stat.total),
-        node("td", stat.answered ? Math.round(stat.correct / stat.answered * 100) + "%" : "—"));
+        node("td", rate(stat.correct, stat.answered)),
+        node("td", rate(stat.answered, stat.total)));
       return row;
     }));
+    const definition = "正答率 = 正解数 ÷ 解答済み数\n進捗率 = 解答済み数 ÷ 収録数";
     $("radar-note").textContent = rows.some((stat) => stat.answered)
-      ? "最新正答率 = 最新解答が正解の問題数 ÷ 解答済み数\n（未解答の分野は0）"
-      : "まだ学習データがありません";
+      ? definition
+      : "まだ学習データがありません\n" + definition;
     drawRadar(rows);
     renderScorebar();
   }
@@ -1035,6 +1062,23 @@ document.addEventListener("DOMContentLoaded", async () => {
       });
       ctx.closePath();
     }
+    function fillSeries(values, fill) {
+      polygon(values);
+      ctx.fillStyle = fill;
+      ctx.fill();
+    }
+    function strokeSeries(values, stroke) {
+      polygon(values);
+      ctx.strokeStyle = stroke;
+      ctx.lineWidth = 4;
+      ctx.stroke();
+      ctx.fillStyle = stroke;
+      values.forEach((value, i) => {
+        ctx.beginPath();
+        ctx.arc(...point(i, value), 5, 0, 2 * Math.PI);
+        ctx.fill();
+      });
+    }
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     ctx.lineWidth = 2;
     ctx.strokeStyle = "#cddad4";
@@ -1054,21 +1098,14 @@ document.addEventListener("DOMContentLoaded", async () => {
     ctx.textBaseline = "middle";
     ctx.fillStyle = "#50635e";
     rows.forEach((_, i) => ctx.fillText(String(i + 1), ...point(i, 1.13)));
-    if (rows.some((stat) => stat.answered)) {
-      const values = rows.map((stat) => stat.answered ? stat.correct / stat.answered : 0);
-      polygon(values);
-      ctx.fillStyle = CONFIG.theme + "38";
-      ctx.fill();
-      ctx.strokeStyle = CONFIG.theme;
-      ctx.lineWidth = 4;
-      ctx.stroke();
-      ctx.fillStyle = CONFIG.theme;
-      values.forEach((value, i) => {
-        ctx.beginPath();
-        ctx.arc(...point(i, value), 5, 0, 2 * Math.PI);
-        ctx.fill();
-      });
-    }
+    if (!rows.some((stat) => stat.total > 0 || stat.answered > 0)) return;
+    // 塗りを先、線を後。未解答の分野は正答率・進捗率とも0（中心）。
+    const progress = rows.map((stat) => stat.total ? stat.answered / stat.total : 0);
+    const accuracy = rows.map((stat) => stat.answered ? stat.correct / stat.answered : 0);
+    fillSeries(progress, "#66666638");
+    fillSeries(accuracy, CONFIG.theme + "38");
+    strokeSeries(progress, "#666666");
+    strokeSeries(accuracy, CONFIG.theme);
   }
 
   function notice(message, focus = false) {
@@ -1419,6 +1456,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     $("home-nav").hidden = true;
     $("quiz").hidden = false;
     renderQuiz(true);
+    syncFooter();
   }
 
   function showHome() {
@@ -1432,6 +1470,26 @@ document.addEventListener("DOMContentLoaded", async () => {
     const resume = $("resume");
     resume.hidden = !saved;
     if (saved) resume.textContent = "続きから · " + modeTitle(saved.session);
+    syncFooter();
+  }
+
+  function footerPromptText(mode) {
+    if (mode === "daily" || mode === "random-choice" || mode === "random-ichi") {
+      return "ランダムから別の解き方をしたい人はこちら";
+    }
+    const title = modes.get(mode)?.title;
+    if (!title) return "解き方を選べます";
+    return title + "に飽きたら、こちらはどうですか";
+  }
+
+  function syncFooter() {
+    const mode = active?.session?.mode ?? "";
+    $("footer-prompt").textContent = footerPromptText(mode);
+    for (const id of ["random-choice", "random-ichi", "field-choice", "field-ichi", "round-choice", "round-ichi"]) {
+      const link = $("nav-" + id);
+      if (!link) continue;
+      link.hidden = !modes.has(id) || id === mode;
+    }
   }
 
   function makeExplanation(question, item, result) {

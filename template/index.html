@@ -123,6 +123,51 @@
     .stats { width: 100%; border-collapse: collapse; font-size: .9rem; }
     .stats th, .stats td { padding: 7px 5px; text-align: left; border-bottom: 1px solid var(--line); }
     .stats td:not(:first-child), .stats th:not(:first-child) { text-align: right; white-space: nowrap; }
+    .activity { margin: 0 0 18px; min-width: 0; max-width: 100%; }
+    .activity h3 { display: inline-block; }
+    .activity-summary { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 12px; }
+    .activity-summary span {
+      background: white; border: 2.5px solid var(--ink); border-radius: 999px;
+      padding: 2px 12px; font-weight: 800;
+    }
+    .activity-board {
+      display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 6px; row-gap: 4px;
+      align-items: stretch; min-width: 0; width: min(100%, 440px);
+    }
+    .activity-months, .activity-grid {
+      display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr);
+      gap: 3px; min-width: 0;
+    }
+    .activity-months { grid-column: 2; grid-row: 1; height: 1.15em; font-size: .68rem; font-weight: 800; line-height: 1.15; }
+    .activity-months span { min-width: 0; overflow: visible; white-space: nowrap; }
+    .activity-months span.edge { transform: translateX(-65%); }
+    .activity-dow {
+      grid-column: 1; grid-row: 2; display: grid; grid-template-rows: repeat(7, minmax(0, 1fr));
+      gap: 3px; color: var(--muted); font-size: .62rem; font-weight: 800; line-height: 1;
+    }
+    .activity-dow span { display: flex; align-items: center; }
+    .activity-grid {
+      grid-column: 2; grid-row: 2; width: 100%; min-width: 0; aspect-ratio: 18 / 7;
+      grid-template-rows: repeat(7, minmax(0, 1fr));
+    }
+    .heat {
+      appearance: none; display: block; width: 100%; height: 100%; min-width: 0; min-height: 0;
+      padding: 0; border: 0; border-radius: 2px; background: #efe8d2; cursor: pointer;
+    }
+    .heat.lv-1, .activity-scale .lv-1 { background: color-mix(in srgb, var(--accent) 30%, white); }
+    .heat.lv-2, .activity-scale .lv-2 { background: color-mix(in srgb, var(--accent) 50%, white); }
+    .heat.lv-3, .activity-scale .lv-3 { background: color-mix(in srgb, var(--accent) 74%, white); }
+    .heat.lv-4, .activity-scale .lv-4 { background: var(--accent); }
+    .heat.is-today { box-shadow: inset 0 0 0 2px var(--ink); }
+    .heat:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
+    .activity-scale {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 8px 0 0;
+      font-size: .75rem; font-weight: 800;
+    }
+    .activity-scale .lv { display: inline-block; width: 12px; height: 12px; border-radius: 2px; }
+    .heat:disabled { cursor: default; opacity: .4; }
+    .activity-scale .lv-0 { background: #efe8d2; }
+    .activity-detail, .activity-note { margin-top: 4px; font-size: .85rem; }
     .pass { margin-top: 16px; padding-top: 13px; border-top: 2px solid var(--line); }
     .pass p, .book p { margin-top: 5px; }
     .details { margin-top: 9px; font-size: .9rem; }
@@ -188,7 +233,10 @@
     .verdict.ng { color: #34548f; }
     .feedback ul, .feedback ol { padding-left: 1.5em; }
     .feedback li { margin-block: 7px; overflow-wrap: anywhere; }
-    .quiz .actions { margin-top: 14px; }
+    .quiz .actions { margin-top: 14px; min-width: 0; }
+    .quiz .actions .btn, .round-away .btn { max-width: 100%; text-align: center; white-space: normal; }
+    .round-away { position: sticky; bottom: 8px; z-index: 2; margin-top: 14px; }
+    .round-away .btn { width: 100%; background: white; }
     .qfeedback { margin-top: 18px; padding-top: 14px; border-top: 2px solid var(--line); }
     .qfeedback > .actions { margin-top: 0; }
     .fb-status { font-size: .9rem; }
@@ -281,6 +329,18 @@
       </section>
       <section id="learning" class="home-section card" aria-labelledby="learning-title">
         <div class="section-head"><h2 id="learning-title">学習状況</h2><p>分野ごとの正答率と進捗率</p></div>
+        <div class="activity" id="activity">
+          <h3 id="activity-title">日別の解答数</h3>
+          <div class="activity-summary" id="activity-summary"></div>
+          <div class="activity-board">
+            <div class="activity-months" id="activity-months"></div>
+            <div class="activity-dow" aria-hidden="true"><span>月</span><span>火</span><span>水</span><span>木</span><span>金</span><span>土</span><span>日</span></div>
+            <div class="activity-grid" id="activity-grid" role="group" aria-label="直近の日別解答数"></div>
+          </div>
+          <p class="activity-scale"><span>少ない</span><span class="lv lv-0"></span><span class="lv lv-1"></span><span class="lv lv-2"></span><span class="lv lv-3"></span><span class="lv lv-4"></span><span>多い</span></p>
+          <p id="activity-detail" class="activity-detail muted" role="status">マスを押すと、その日の解答数を表示します</p>
+          <p class="muted activity-note">日付の残っている解答を、この端末の日付で数えています。</p>
+        </div>
         <div class="dashboard">
           <figure class="chart">
             <canvas id="radar" width="600" height="600" aria-hidden="true"></canvas>

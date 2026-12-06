@@ -128,6 +128,51 @@
     .stats { width: 100%; border-collapse: collapse; font-size: .9rem; }
     .stats th, .stats td { padding: 7px 5px; text-align: left; border-bottom: 1px solid var(--line); }
     .stats td:not(:first-child), .stats th:not(:first-child) { text-align: right; white-space: nowrap; }
+    .activity { margin: 0 0 18px; min-width: 0; max-width: 100%; }
+    .activity h3 { display: inline-block; }
+    .activity-summary { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 12px; }
+    .activity-summary span {
+      background: white; border: 2.5px solid var(--ink); border-radius: 999px;
+      padding: 2px 12px; font-weight: 800;
+    }
+    .activity-board {
+      display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 6px; row-gap: 4px;
+      align-items: stretch; min-width: 0; width: min(100%, 440px);
+    }
+    .activity-months, .activity-grid {
+      display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr);
+      gap: 3px; min-width: 0;
+    }
+    .activity-months { grid-column: 2; grid-row: 1; height: 1.15em; font-size: .68rem; font-weight: 800; line-height: 1.15; }
+    .activity-months span { min-width: 0; overflow: visible; white-space: nowrap; }
+    .activity-months span.edge { transform: translateX(-65%); }
+    .activity-dow {
+      grid-column: 1; grid-row: 2; display: grid; grid-template-rows: repeat(7, minmax(0, 1fr));
+      gap: 3px; color: var(--muted); font-size: .62rem; font-weight: 800; line-height: 1;
+    }
+    .activity-dow span { display: flex; align-items: center; }
+    .activity-grid {
+      grid-column: 2; grid-row: 2; width: 100%; min-width: 0; aspect-ratio: 18 / 7;
+      grid-template-rows: repeat(7, minmax(0, 1fr));
+    }
+    .heat {
+      appearance: none; display: block; width: 100%; height: 100%; min-width: 0; min-height: 0;
+      padding: 0; border: 0; border-radius: 2px; background: #efe8d2; cursor: pointer;
+    }
+    .heat.lv-1, .activity-scale .lv-1 { background: color-mix(in srgb, var(--accent) 30%, white); }
+    .heat.lv-2, .activity-scale .lv-2 { background: color-mix(in srgb, var(--accent) 50%, white); }
+    .heat.lv-3, .activity-scale .lv-3 { background: color-mix(in srgb, var(--accent) 74%, white); }
+    .heat.lv-4, .activity-scale .lv-4 { background: var(--accent); }
+    .heat.is-today { box-shadow: inset 0 0 0 2px var(--ink); }
+    .heat:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
+    .activity-scale {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 8px 0 0;
+      font-size: .75rem; font-weight: 800;
+    }
+    .activity-scale .lv { display: inline-block; width: 12px; height: 12px; border-radius: 2px; }
+    .heat:disabled { cursor: default; opacity: .4; }
+    .activity-scale .lv-0 { background: #efe8d2; }
+    .activity-detail, .activity-note { margin-top: 4px; font-size: .85rem; }
     .pass { margin-top: 16px; padding-top: 13px; border-top: 2px solid var(--line); }
     .pass p, .book p { margin-top: 5px; }
     .details { margin-top: 9px; font-size: .9rem; }
@@ -193,7 +238,10 @@
     .verdict.ng { color: #34548f; }
     .feedback ul, .feedback ol { padding-left: 1.5em; }
     .feedback li { margin-block: 7px; overflow-wrap: anywhere; }
-    .quiz .actions { margin-top: 14px; }
+    .quiz .actions { margin-top: 14px; min-width: 0; }
+    .quiz .actions .btn, .round-away .btn { max-width: 100%; text-align: center; white-space: normal; }
+    .round-away { position: sticky; bottom: 8px; z-index: 2; margin-top: 14px; }
+    .round-away .btn { width: 100%; background: white; }
     .qfeedback { margin-top: 18px; padding-top: 14px; border-top: 2px solid var(--line); }
     .qfeedback > .actions { margin-top: 0; }
     .fb-status { font-size: .9rem; }
@@ -286,6 +334,18 @@
       </section>
       <section id="learning" class="home-section card" aria-labelledby="learning-title">
         <div class="section-head"><h2 id="learning-title">学習状況</h2><p>分野ごとの正答率と進捗率</p></div>
+        <div class="activity" id="activity">
+          <h3 id="activity-title">日別の解答数</h3>
+          <div class="activity-summary" id="activity-summary"></div>
+          <div class="activity-board">
+            <div class="activity-months" id="activity-months"></div>
+            <div class="activity-dow" aria-hidden="true"><span>月</span><span>火</span><span>水</span><span>木</span><span>金</span><span>土</span><span>日</span></div>
+            <div class="activity-grid" id="activity-grid" role="group" aria-label="直近の日別解答数"></div>
+          </div>
+          <p class="activity-scale"><span>少ない</span><span class="lv lv-0"></span><span class="lv lv-1"></span><span class="lv lv-2"></span><span class="lv lv-3"></span><span class="lv lv-4"></span><span>多い</span></p>
+          <p id="activity-detail" class="activity-detail muted" role="status">マスを押すと、その日の解答数を表示します</p>
+          <p class="muted activity-note">日付の残っている解答を、この端末の日付で数えています。</p>
+        </div>
         <div class="dashboard">
           <figure class="chart">
             <canvas id="radar" width="600" height="600" aria-hidden="true"></canvas>
@@ -966,18 +1026,37 @@ document.addEventListener("DOMContentLoaded", async () => {
       saved.history.every((entry) => typeof entry === "boolean")
       ? saved.history.slice(-10)
       : undefined;
-    return history ? { attempts, correct, lastCorrect, history } : { attempts, correct, lastCorrect };
+    // answeredAt も後付け。日時が無い古い記録は学習状況の集計に残し、日別カレンダーには数えない。
+    const answeredAt = answerTimes(saved.answeredAt);
+    const loaded = { attempts, correct, lastCorrect };
+    if (history) loaded.history = history;
+    if (answeredAt.length) loaded.answeredAt = answeredAt;
+    return loaded;
+  }
+
+  function answerTimes(value) {
+    if (!Array.isArray(value)) return [];
+    const now = Date.now();
+    const times = [];
+    for (const entry of value) {
+      if (!Number.isSafeInteger(entry)) continue;
+      if (entry < Date.UTC(2000, 0, 1) || entry > now + 86400000) continue;
+      times.push(entry);
+    }
+    return times.slice(-240);
   }
 
   function saveAnswer(id, correct) {
     const old = record(id);
     if (old?.attempts === Number.MAX_SAFE_INTEGER) return;
     const history = [...(old?.history ?? []), Boolean(correct)].slice(-10);
+    const answeredAt = [...(old?.answeredAt ?? []), Date.now()].slice(-240);
     storage.write("answer:" + id, {
       attempts: (old?.attempts ?? 0) + 1,
       correct: (old?.correct ?? 0) + Number(correct),
       lastCorrect: Boolean(correct),
-      history
+      history,
+      answeredAt
     });
     renderScorebar();
   }
@@ -1035,6 +1114,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       : "まだ学習データがありません\n" + definition;
     drawRadar(rows);
     renderScorebar();
+    renderActivity();
   }
 
   function drawRadar(rows) {
@@ -1100,6 +1180,127 @@ document.addEventListener("DOMContentLoaded", async () => {
     fillSeries(accuracy, CONFIG.theme + "38");
     strokeSeries(progress, "#666666");
     strokeSeries(accuracy, CONFIG.theme);
+  }
+
+  // 日別カレンダーは端末のローカル日付。毎日の問題の日付切替（日本時間）とは分ける。
+  // 週の数は index.html の .activity-grid の aspect-ratio（18 / 7）と揃える。
+  const activityWeeks = 18;
+
+  function deviceDay(ms) {
+    const date = new Date(ms);
+    return new Date(date.getFullYear(), date.getMonth(), date.getDate());
+  }
+
+  function addDays(date, days) {
+    return new Date(date.getFullYear(), date.getMonth(), date.getDate() + days);
+  }
+
+  function dayKey(date) {
+    const month = String(date.getMonth() + 1).padStart(2, "0");
+    const day = String(date.getDate()).padStart(2, "0");
+    return date.getFullYear() + "-" + month + "-" + day;
+  }
+
+  function startOfWeek(date) {
+    const day = date.getDay();
+    const delta = day === 0 ? -6 : 1 - day;
+    return addDays(date, delta);
+  }
+
+  function activityCounts() {
+    const counts = new Map();
+    for (const question of questions.values()) {
+      const saved = record(question.id);
+      if (!saved?.answeredAt) continue;
+      for (const at of saved.answeredAt) {
+        const key = dayKey(deviceDay(at));
+        counts.set(key, (counts.get(key) ?? 0) + 1);
+      }
+    }
+    return counts;
+  }
+
+  function activityStreak(counts, today) {
+    let cursor = counts.get(dayKey(today)) ? today : addDays(today, -1);
+    if (!counts.get(dayKey(cursor))) return 0;
+    let days = 0;
+    while (counts.get(dayKey(cursor))) {
+      days++;
+      cursor = addDays(cursor, -1);
+      if (days > 5000) break;
+    }
+    return days;
+  }
+
+  function heatLevel(count, max) {
+    if (count <= 0) return 0;
+    if (max <= 1) return 1;
+    const step = count / max;
+    if (step <= .25) return 1;
+    if (step <= .5) return 2;
+    if (step <= .75) return 3;
+    return 4;
+  }
+
+  function renderActivity() {
+    const summary = $("activity-summary");
+    const months = $("activity-months");
+    const grid = $("activity-grid");
+    if (!summary || !months || !grid) return;
+    const today = deviceDay(Date.now());
+    const todayKey = dayKey(today);
+    const counts = activityCounts();
+    const weekStart = startOfWeek(today);
+    const first = addDays(weekStart, -(activityWeeks - 1) * 7);
+    let weekTotal = 0;
+    for (let i = 0; i < 7; i++) weekTotal += counts.get(dayKey(addDays(weekStart, i))) ?? 0;
+    const todayTotal = counts.get(todayKey) ?? 0;
+    const streak = activityStreak(counts, today);
+    const streakChip = node("span", "連続" + streak + "日");
+    streakChip.title = "今日か昨日まで、途切れずに解いた日数";
+    const todayChip = node("span", "今日" + todayTotal + "問");
+    const weekChip = node("span", "今週" + weekTotal + "問");
+    weekChip.title = "月曜から日曜";
+    summary.replaceChildren(streakChip, todayChip, weekChip);
+    const cells = [];
+    let max = 0;
+    for (let index = 0; index < activityWeeks * 7; index++) {
+      const date = addDays(first, index);
+      const key = dayKey(date);
+      const count = key > todayKey ? 0 : (counts.get(key) ?? 0);
+      if (count > max) max = count;
+      cells.push({ date, key, count });
+    }
+    const monthNodes = [];
+    const cellNodes = [];
+    for (let week = 0; week < activityWeeks; week++) {
+      let label = "";
+      for (let day = 0; day < 7; day++) {
+        const date = cells[week * 7 + day].date;
+        if (date.getDate() === 1) label = (date.getMonth() + 1) + "月";
+      }
+      if (!label && week === 0) label = (cells[week * 7].date.getMonth() + 1) + "月";
+      const month = node("span", label);
+      if (label && week >= activityWeeks - 2) month.classList.add("edge");
+      monthNodes.push(month);
+    }
+    for (const cell of cells) {
+      const future = cell.key > todayKey;
+      const level = future ? 0 : heatLevel(cell.count, max);
+      const label = (cell.date.getMonth() + 1) + "月" + cell.date.getDate() + "日：" +
+        (future ? "まだ来ていません" : cell.count + "問");
+      const buttonCell = button("", () => {
+        $("activity-detail").textContent = label;
+      }, "heat lv-" + level + (cell.key === todayKey ? " is-today" : ""));
+      buttonCell.title = label;
+      buttonCell.setAttribute("aria-label", label);
+      if (future) buttonCell.disabled = true;
+      cellNodes.push(buttonCell);
+    }
+    months.replaceChildren(...monthNodes);
+    grid.replaceChildren(...cellNodes);
+    grid.setAttribute("aria-label",
+      "直近約4か月の日別解答数。連続" + streak + "日、今日" + todayTotal + "問、今週" + weekTotal + "問");
   }
 
   function notice(message, focus = false) {
@@ -1428,7 +1629,14 @@ document.addEventListener("DOMContentLoaded", async () => {
     openSession(key, createSession("daily", "", [{ id }], date));
   }
 
+  const asideKey = "session:aside";
+  const asideOriginKey = "aside-origin";
+
   function modeTitle(session) {
+    if (active?.aside && session === active.session) {
+      const round = rounds.get(session.field);
+      return "同じ論点の別の実施回" + (round ? " · " + roundShortLabel(round) : "");
+    }
     if (session.mode === "daily") return "今日のランダム問題";
     const info = modes.get(session.mode);
     if (info?.round) {
@@ -1438,14 +1646,23 @@ document.addEventListener("DOMContentLoaded", async () => {
     return info.title;
   }
 
+  function clearAside() {
+    storage.remove(asideKey);
+    storage.remove(asideOriginKey);
+  }
+
   function storeSession() {
+    if (active.aside) {
+      storage.write(asideKey, active.session);
+      storage.write(asideOriginKey, active.originKey);
+      return;
+    }
+    clearAside();
     storage.write(active.key, active.session);
     storage.write("resume", active.key);
   }
 
-  function openSession(key, session) {
-    active = { key, session };
-    storeSession();
+  function presentQuiz() {
     $("home").hidden = true;
     $("home-nav").hidden = true;
     $("quiz").hidden = false;
@@ -1453,7 +1670,14 @@ document.addEventListener("DOMContentLoaded", async () => {
     syncFooter();
   }
 
+  function openSession(key, session) {
+    active = { key, session };
+    storeSession();
+    presentQuiz();
+  }
+
   function showHome() {
+    clearAside();
     active = null;
     $("quiz").hidden = true;
     $("home").hidden = false;
@@ -1477,7 +1701,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   function syncFooter() {
-    const mode = active?.session?.mode ?? "";
+    const mode = active?.aside ? "" : (active?.session?.mode ?? "");
     $("footer-prompt").textContent = footerPromptText(mode);
     for (const id of ["random-choice", "random-ichi", "field-choice", "field-ichi", "round-choice", "round-ichi"]) {
       const link = $("nav-" + id);
@@ -1757,6 +1981,138 @@ document.addEventListener("DOMContentLoaded", async () => {
     return feedback;
   }
 
+  function parseSessionKey(key) {
+    if (typeof key !== "string" || !key.startsWith("session:")) return null;
+    const rest = key.slice("session:".length);
+    const colon = rest.indexOf(":");
+    const mode = colon < 0 ? rest : rest.slice(0, colon);
+    const field = colon < 0 ? "" : rest.slice(colon + 1);
+    if (!mode || key !== sessionKey(mode, field)) return null;
+    return { mode, field };
+  }
+
+  function topicTag(question) {
+    return text(question?.theme).trim();
+  }
+
+  function fitsAsideMode(question, mode) {
+    if (!question?.examRound || !rounds.has(question.examRound)) return false;
+    if (isDescriptive(question)) return true;
+    if (modes.get(mode)?.ichi) return statementOptions(question).length > 0;
+    return Array.isArray(question.options) && question.options.length >= 2;
+  }
+
+  // 論点タグ（theme）が他の実施回にあればそれを使い、無ければ同じ分野で探す。
+  function relatedCandidates(question) {
+    const mode = active?.session?.mode;
+    if (!question || !modes.get(mode)?.round) return [];
+    const originRound = active.aside ? active.session.originRound : active.session.field;
+    const blocked = new Set([originRound, question.examRound]);
+    const seen = new Set(active.aside && Array.isArray(active.session.seen)
+      ? active.session.seen.filter((id) => typeof id === "string")
+      : []);
+    seen.add(question.id);
+    const pool = [];
+    for (const candidate of questions.values()) {
+      if (candidate.id === question.id || !fitsAsideMode(candidate, mode)) continue;
+      if (blocked.has(candidate.examRound)) continue;
+      pool.push(candidate);
+    }
+    const theme = topicTag(question);
+    let matched = theme ? pool.filter((candidate) => topicTag(candidate) === theme) : [];
+    if (!matched.length && question.field) {
+      matched = pool.filter((candidate) => candidate.field === question.field);
+    }
+    if (!matched.length) return [];
+    const fresh = matched.filter((candidate) => !seen.has(candidate.id));
+    return fresh.length ? fresh : matched;
+  }
+
+  function asideItem(question, mode) {
+    if (isDescriptive(question) || !modes.get(mode)?.ichi) return { id: question.id };
+    const options = statementOptions(question);
+    return options.length ? { id: question.id, option: shuffle(options)[0] } : null;
+  }
+
+  function openRelated(question) {
+    if (!active || !modes.get(active.session.mode)?.round) return;
+    const pool = relatedCandidates(question);
+    if (!pool.length) return;
+    const picked = shuffle(pool)[0];
+    const item = asideItem(picked, active.session.mode);
+    if (!item) return;
+    const originKey = active.aside ? active.originKey : active.key;
+    const originRound = active.aside ? active.session.originRound : active.session.field;
+    const previous = active.aside && Array.isArray(active.session.seen) ? active.session.seen : [];
+    const session = createSession(active.session.mode, picked.examRound, [item]);
+    session.originRound = originRound;
+    session.seen = [...previous, question.id, picked.id].filter((id) => typeof id === "string").slice(-40);
+    active = { key: asideKey, session, aside: true, originKey };
+    storeSession();
+    presentQuiz();
+  }
+
+  function returnToOrigin() {
+    const parsed = parseSessionKey(active?.originKey);
+    clearAside();
+    if (!parsed) {
+      showHome();
+      return;
+    }
+    const saved = currentSession(parsed.mode, parsed.field);
+    if (!saved) {
+      showHome();
+      return;
+    }
+    openSession(sessionKey(parsed.mode, parsed.field), skipSettledResult(saved));
+  }
+
+  function asideRestorable(originKey, session) {
+    const parsed = parseSessionKey(originKey);
+    if (!parsed || !isObject(session)) return false;
+    const info = modes.get(session.mode);
+    if (!info?.round || session.mode !== parsed.mode) return false;
+    if (session.originRound !== parsed.field || !rounds.has(parsed.field)) return false;
+    if (typeof session.field !== "string" || !rounds.has(session.field) || session.field === session.originRound) return false;
+    if (session.date !== null || !Array.isArray(session.items) || session.items.length !== 1) return false;
+    if (!validSession(session, session.mode, session.field)) return false;
+    return Boolean(currentSession(parsed.mode, parsed.field));
+  }
+
+  function openSavedAside() {
+    const originKey = storage.read(asideOriginKey);
+    const session = storage.read(asideKey);
+    if (!asideRestorable(originKey, session)) {
+      clearAside();
+      return false;
+    }
+    active = {
+      key: asideKey,
+      session: { ...session, version: sessionVersion },
+      aside: true,
+      originKey
+    };
+    renderStats();
+    presentQuiz();
+    return true;
+  }
+
+  function awayBar() {
+    const bar = node("div", "", "round-away");
+    bar.append(button("最初に選んだ実施回に戻る", returnToOrigin, "btn"));
+    return bar;
+  }
+
+  function fillRoundActions(actions, session, question, settled) {
+    if (!active.aside) {
+      const label = hasAnotherQuestion(session) ? "次の問題へ" : "結果を見る";
+      actions.append(button(label, advanceSession, "btn primary"));
+    }
+    if (settled && modes.get(session.mode)?.round && relatedCandidates(question).length) {
+      actions.append(button("同じ論点の別の実施回の問題へ", () => openRelated(question), "btn"));
+    }
+  }
+
   function renderQuiz(focusHeading = false) {
     const { session } = active;
     const quiz = $("quiz");
@@ -1778,7 +2134,9 @@ document.addEventListener("DOMContentLoaded", async () => {
       } else {
         if (session.mode === "daily") card.append(node("p", "今日は全問解きました"));
         card.append(node("p", session.correct + " / " + session.items.length + " 問正解"));
-        if (session.mode !== "daily") {
+        if (active.aside) {
+          card.append(awayBar());
+        } else if (session.mode !== "daily") {
           actions.append(button("もう一度練習する", () => start(session.mode, session.field), "btn primary"));
           card.append(actions);
         }
@@ -1872,13 +2230,13 @@ document.addEventListener("DOMContentLoaded", async () => {
           const verdict = node("h3", "自己評価　" + (result.correct ? "できた" : "できなかった"),
             "verdict " + (result.correct ? "ok" : "ng"));
           feedback.prepend(mark, verdict);
-          const label = hasAnotherQuestion(session) ? "次の問題へ" : "結果を見る";
-          actions.append(button(label, advanceSession, "btn primary"));
+          fillRoundActions(actions, session, question, true);
           if (!focusHeading) feedback.focus();
         }
-        card.append(actions);
+        if (actions.children.length) card.append(actions);
       }
       card.append(makeFeedback(question));
+      if (active.aside) card.append(awayBar());
       if (focusHeading) heading.focus();
       return;
     }
@@ -1896,7 +2254,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         session.result = { correct, value, order };
         session.correct += Number(correct);
         saveAnswer(question.id, correct);
-        if (!correct) scheduleRetry(session, item);
+        if (!correct && !active.aside) scheduleRetry(session, item);
         storeSession();
         renderQuiz();
       }, "btn choice");
@@ -1911,12 +2269,13 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (result) {
       const feedback = makeExplanation(question, item, result);
       const actions = node("div", "", "actions");
-      const label = hasAnotherQuestion(session) ? "次の問題へ" : "結果を見る";
-      actions.append(button(label, advanceSession, "btn primary"));
-      card.append(feedback, actions);
+      fillRoundActions(actions, session, question, true);
+      card.append(feedback);
+      if (actions.children.length) card.append(actions);
       if (!focusHeading) feedback.focus();
     }
     card.append(makeFeedback(question));
+    if (active.aside) card.append(awayBar());
     if (focusHeading) heading.focus();
   }
 
@@ -2017,7 +2376,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   });
   setInterval(examSchedule, 60000);
   notice(questions.size ? "" : emptyMessage);
-  showHome();
+  if (!openSavedAside()) showHome();
 });
   </script>
   <img class="pv-beacon" src="https://sq-feedback-api.sola-labo.workers.dev/v1/pv?site=qual-shobo-4" width="1" height="1" alt="" aria-hidden="true">

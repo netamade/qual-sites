@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { mkdir, readdir, readFile, unlink, writeFile } from "node:fs/promises";
-import { titles } from "./titles.mjs";
+import { seoCopy, titles } from "./titles.mjs";
 
 // IndexNow のキー。発注側が指定した文字列を入れる。空のときはキーファイルを出さない。
 const INDEXNOW_KEY = "fad988025e5c01a40fc13dac65866c37";
@@ -109,8 +109,11 @@ function siteOrigin(project) {
   return "https://sora-lab-" + project + ".pages.dev/";
 }
 
-function seoHead(settings, pageTitle, origin) {
-  const description = settings.title + "の書籍連動練習サイトです。書籍と同じ問題で、択一と一問一答の練習ができます。";
+function defaultDescription(examTitle) {
+  return examTitle + "の書籍連動練習サイトです。書籍と同じ問題で、択一と一問一答の練習ができます。";
+}
+
+function seoHead(pageTitle, description, origin) {
   return [
     `<meta name="description" content="${htmlAttr(description)}">`,
     `<link rel="canonical" href="${htmlAttr(origin)}">`,
@@ -119,6 +122,22 @@ function seoHead(settings, pageTitle, origin) {
     `<meta property="og:type" content="website">`,
     `<meta property="og:url" content="${htmlAttr(origin)}">`
   ].map((line) => "  " + line).join("\n");
+}
+
+// seoCopy があるサイトだけ title と description を置き換える。
+// description を置いたサイトは、public でなくても meta / canonical / OGP を出す。
+function resolveSearch(slug, pageTitle, examTitle, isPublic) {
+  const custom = seoCopy[slug];
+  if (!custom) {
+    return { title: pageTitle, description: defaultDescription(examTitle), emit: isPublic };
+  }
+  if (typeof custom.pageTitle !== "string" || custom.pageTitle.trim() === "") {
+    throw new Error("seoCopy.pageTitle is required: " + slug);
+  }
+  if (typeof custom.description !== "string" || custom.description.trim() === "") {
+    throw new Error("seoCopy.description is required: " + slug);
+  }
+  return { title: custom.pageTitle, description: custom.description, emit: true };
 }
 
 function robotsTxt(isPublic, origin) {
@@ -176,6 +195,10 @@ async function snapshotGoogleFiles(folder) {
 const indexNowName = indexNowFilename();
 const seenProjects = new Set();
 
+for (const slug of Object.keys(seoCopy)) {
+  if (!titles[slug]) throw new Error("seoCopy slug is not a site: " + slug);
+}
+
 for (const [slug, settings] of Object.entries(titles)) {
   if (!/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/.test(slug) || !/^#[0-9a-f]{6}$/i.test(settings.theme)) {
     throw new Error("Invalid slug or theme: " + slug);
@@ -214,9 +237,10 @@ for (const [slug, settings] of Object.entries(titles)) {
     : "";
   const pageTitle = config.title + " | 書籍連動 練習サイト";
   const configJSON = JSON.stringify(config, null, 2);
+  const search = resolveSearch(slug, pageTitle, config.title, isPublic);
   const html = layout
-    .replace("{{PAGE_TITLE}}", () => htmlText(pageTitle))
-    .replace("{{SEO_HEAD}}\n", () => isPublic ? seoHead(settings, pageTitle, origin) + "\n" : "")
+    .replace("{{PAGE_TITLE}}", () => htmlText(search.title))
+    .replace("{{SEO_HEAD}}\n", () => search.emit ? seoHead(search.title, search.description, origin) + "\n" : "")
     .replace("{{EXAM_TITLE}}", () => htmlText(config.title))
     .replace("{{THEME}}", () => config.theme)
     .replace("{{TOOL}}", () => config.tool)

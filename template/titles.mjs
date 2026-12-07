@@ -181,3 +181,17 @@ export const titles = {
     ]
   })
 };
+
+// 検索結果の <title> と description。ページ内の見出し・分野・書籍リンク・public には渡さない。
+// description があるサイトは public でなくても meta description / canonical / OGP を出す。
+// 問題数は 2026-12-06 に各 data.js の questions を数えて確認した（shobo-4 は 667、ishuu は 1,014）。
+export const seoCopy = {
+  "shobo-4": {
+    pageTitle: "消防設備士 第4類の過去問・練習問題 | 無料667問",
+    description: "消防設備士 第4類の過去問・練習問題667問を無料で解けます。択一・一問一答に対応し、分野別の解説付きで復習できます。"
+  },
+  ishuu: {
+    pageTitle: "マンション維持修繕技術者の過去問題・練習問題 | 無料1,014問",
+    description: "マンション維持修繕技術者の過去問題・練習問題1,014問を無料で解けます。択一・一問一答に対応し、分野別の解説付きで復習できます。"
+  }
+};

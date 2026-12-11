@@ -16,7 +16,8 @@
   <style>
     :root {
       color-scheme: light;
-      --accent: #825326;
+      --accent: #9a4a12;
+      --accent2: #f5d7b8;
       --yellow: #ffd400;
       --orange: #ff4d1c;
       --ink: #141414;
@@ -39,7 +40,7 @@
     h2 { font-size: clamp(1.3rem, 3vw, 1.8rem); letter-spacing: -.03em; font-weight: 900; }
     h3 { font-size: 1.05rem; }
     .wrap { width: min(100% - 36px, 1080px); margin-inline: auto; }
-    .top { border-bottom: 3px solid var(--ink); background: var(--yellow); }
+    .top { border-bottom: 3px solid var(--ink); background: var(--accent2); }
     .top .wrap, .nav, .actions { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
     .top .wrap { min-height: 65px; justify-content: space-between; padding-block: 10px; }
     .brand { font-weight: 900; color: var(--ink); text-decoration: none; }
@@ -52,7 +53,7 @@
     .hero {
       color: var(--ink); padding: clamp(24px, 5vw, 52px);
       display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(220px, 1fr); gap: 24px; align-items: center;
-      background: var(--yellow); border: 3px solid var(--ink); box-shadow: 8px 8px 0 var(--ink);
+      background: var(--accent2); border: 3px solid var(--ink); box-shadow: 8px 8px 0 var(--ink);
     }
     .hero h1 { font-size: clamp(1.9rem, 5vw, 3.3rem); overflow-wrap: anywhere; letter-spacing: -.045em; font-weight: 900; }
     .hero p { margin-top: 10px; font-weight: 700; }
@@ -73,7 +74,7 @@
     #exam-status { font-size: clamp(1.24rem, 2.5vw, 1.75rem); }
     .card { background: var(--surface); border: 3px solid var(--ink); box-shadow: 6px 6px 0 var(--ink); padding: clamp(17px, 3.5vw, 28px); }
     .section-head { margin-bottom: 14px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 5px 14px; }
-    .section-head h2, #book-heading, .quiz-heading { background: linear-gradient(transparent 62%, var(--yellow) 62%); }
+    .section-head h2, #book-heading, .quiz-heading { background: linear-gradient(transparent 62%, var(--accent2) 62%); }
     .section-head p, .muted { color: var(--muted); }
     .home-section { margin-top: 26px; }
     .mode-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
@@ -86,7 +87,7 @@
     }
     .mode:hover { background: #fff8d6; transform: translate(-1px, -1px); box-shadow: 5px 5px 0 var(--ink); }
     .mode:active { transform: translate(3px, 3px); box-shadow: 1px 1px 0 var(--ink); }
-    .mode[aria-pressed="true"] { background: var(--yellow); }
+    .mode[aria-pressed="true"] { background: var(--accent2); }
     .mode span { color: var(--muted); font-size: .85rem; font-weight: 400; }
     .btn {
       display: inline-flex; align-items: center; justify-content: center; min-height: 48px;
@@ -201,7 +202,7 @@
     .correction p { font-size: .9rem; }
     .gate { display: grid; gap: 12px; justify-items: stretch; margin-top: 14px; }
     .gate > p:first-child {
-      background: var(--yellow); border: 3px solid var(--ink); border-radius: 10px;
+      background: var(--accent2); border: 3px solid var(--ink); border-radius: 10px;
       padding: 10px 13px; font-weight: 800;
     }
     .gate label { font-weight: 800; }
@@ -344,7 +345,8 @@ document.addEventListener("DOMContentLoaded", async () => {
   "project": 437,
   "title": "第二種電気工事士",
   "examName": "第二種電気工事士試験",
-  "theme": "#825326",
+  "theme": "#9a4a12",
+  "accent": "#f5d7b8",
   "fields": [
     {
       "id": 1,
@@ -917,6 +919,7 @@ document.addEventListener("DOMContentLoaded", async () => {
           },
           setTitle: text(setTitle), theme: text(raw.theme),
           difficulty: numberOrText(raw.difficulty), publishedRate: numberOrText(raw.correct_rate),
+          frequency: numberOrText(raw.frequency),
           ...roundFields(raw)
         });
         return;
@@ -943,6 +946,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         id: String(id), field: String(numberOrText(raw.field) ?? ""), fieldName: text(raw.field_name),
         stem: raw.question, options, answer, acceptedAnswers, explanation, notes, setTitle: text(setTitle), theme: text(raw.theme),
         difficulty: numberOrText(raw.difficulty), publishedRate: numberOrText(raw.correct_rate),
+          frequency: numberOrText(raw.frequency),
         ...roundFields(raw)
       });
     }
@@ -1547,15 +1551,23 @@ document.addEventListener("DOMContentLoaded", async () => {
     const order = item.option == null ? result.order : [item.option];
     for (const [index, no] of order.entries()) {
       const note = question.notes.get(no);
-      if (!note) continue;
       const line = node("li");
+      // 肢の番号は問題側の表示（並べ替え後の「選択肢 N」）と統一する。
+      const marks = [];
+      if (item.option == null && question.acceptedAnswers.includes(no)) marks.push("正解");
+      if (item.option == null && result.value === no) marks.push("あなたの選択");
       const label = item.option == null
-        ? "選択肢 " + (index + 1) + "（元の肢 " + no + (question.acceptedAnswers.includes(no) ? "・正解" : "") + "）"
+        ? "選択肢 " + (index + 1) + (marks.length ? "（" + marks.join("・") + "）" : "")
         : "解説";
       line.append(node("strong", label));
-      if (note.wrong_part) line.append(richText("×箇所　" + note.wrong_part, "explanation-text"));
-      if (note.reason) line.append(richText("×理由　" + note.reason, "explanation-text"));
-      if (note.text) line.append(richText(note.text, "explanation-text"));
+      if (!note) {
+        if (item.option == null) line.append(richText(question.options[no - 1], "explanation-text"));
+        line.append(node("p", "この肢の解説は未登録です。", "muted"));
+      } else {
+        if (note.wrong_part) line.append(richText("×箇所　" + note.wrong_part, "explanation-text"));
+        if (note.reason) line.append(richText("×理由　" + note.reason, "explanation-text"));
+        if (note.text) line.append(richText(note.text, "explanation-text"));
+      }
       notes.append(line);
     }
     if (notes.children.length) feedback.append(notes);
@@ -1839,10 +1851,14 @@ document.addEventListener("DOMContentLoaded", async () => {
     const meta = node("div", "", "quiz-meta");
     const labels = [
       (session.position + 1) + " / " + session.items.length + " 問",
-      fields.get(question.field)?.name ?? question.fieldName, question.setTitle, question.theme,
+      fields.get(question.field)?.name ?? question.fieldName, question.setTitle,
+      question.theme ? "論点：" + question.theme : "",
       "正答率（自分） " + rate
     ];
     meta.append(...labels.filter(Boolean).map((label) => node("span", label)));
+    if (question.frequency != null && question.frequency !== "") {
+      meta.append(node("span", "重要度（頻出度） " + question.frequency, "frequency"));
+    }
     const difficulty = node("span", "難易度 ");
     if (Number.isInteger(question.difficulty) && question.difficulty >= 1 && question.difficulty <= 3) {
       difficulty.setAttribute("aria-label", "難易度 " + question.difficulty + " / 3");
@@ -1857,7 +1873,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     meta.append(difficulty);
     if (question.publishedRate != null) {
       const published = question.publishedRate;
-      const label = node("span", "正答率（出題データ） " + (typeof published === "number" ? published + "%" : published), "published-rate");
+      const label = node("span", "想定正答率 " + (typeof published === "number" ? published + "%" : published), "published-rate");
       if (Number.isFinite(published)) {
         const meter = node("span", "", "rate-meter");
         meter.setAttribute("aria-hidden", "true");

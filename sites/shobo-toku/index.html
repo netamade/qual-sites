@@ -17,6 +17,7 @@
     :root {
       color-scheme: light;
       --accent: #913f36;
+      --accent2: #f0c9c2;
       --yellow: #ffd400;
       --orange: #ff4d1c;
       --ink: #141414;
@@ -39,7 +40,7 @@
     h2 { font-size: clamp(1.3rem, 3vw, 1.8rem); letter-spacing: -.03em; font-weight: 900; }
     h3 { font-size: 1.05rem; }
     .wrap { width: min(100% - 36px, 1080px); margin-inline: auto; }
-    .top { border-bottom: 3px solid var(--ink); background: var(--yellow); }
+    .top { border-bottom: 3px solid var(--ink); background: var(--accent2); }
     .top .wrap, .nav, .actions { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
     .top .wrap { min-height: 65px; justify-content: space-between; padding-block: 10px; }
     .brand { font-weight: 900; color: var(--ink); text-decoration: none; }
@@ -52,7 +53,7 @@
     .hero {
       color: var(--ink); padding: clamp(24px, 5vw, 52px);
       display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(220px, 1fr); gap: 24px; align-items: center;
-      background: var(--yellow); border: 3px solid var(--ink); box-shadow: 8px 8px 0 var(--ink);
+      background: var(--accent2); border: 3px solid var(--ink); box-shadow: 8px 8px 0 var(--ink);
     }
     .hero h1 { font-size: clamp(1.9rem, 5vw, 3.3rem); overflow-wrap: anywhere; letter-spacing: -.045em; font-weight: 900; }
     .hero p { margin-top: 10px; font-weight: 700; }
@@ -73,7 +74,7 @@
     #exam-status { font-size: clamp(1.24rem, 2.5vw, 1.75rem); }
     .card { background: var(--surface); border: 3px solid var(--ink); box-shadow: 6px 6px 0 var(--ink); padding: clamp(17px, 3.5vw, 28px); }
     .section-head { margin-bottom: 14px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 5px 14px; }
-    .section-head h2, #book-heading, .quiz-heading { background: linear-gradient(transparent 62%, var(--yellow) 62%); }
+    .section-head h2, #book-heading, .quiz-heading { background: linear-gradient(transparent 62%, var(--accent2) 62%); }
     .section-head p, .muted { color: var(--muted); }
     .home-section { margin-top: 26px; }
     .mode-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
@@ -86,7 +87,7 @@
     }
     .mode:hover { background: #fff8d6; transform: translate(-1px, -1px); box-shadow: 5px 5px 0 var(--ink); }
     .mode:active { transform: translate(3px, 3px); box-shadow: 1px 1px 0 var(--ink); }
-    .mode[aria-pressed="true"] { background: var(--yellow); }
+    .mode[aria-pressed="true"] { background: var(--accent2); }
     .mode span { color: var(--muted); font-size: .85rem; font-weight: 400; }
     .btn {
       display: inline-flex; align-items: center; justify-content: center; min-height: 48px;
@@ -201,7 +202,7 @@
     .correction p { font-size: .9rem; }
     .gate { display: grid; gap: 12px; justify-items: stretch; margin-top: 14px; }
     .gate > p:first-child {
-      background: var(--yellow); border: 3px solid var(--ink); border-radius: 10px;
+      background: var(--accent2); border: 3px solid var(--ink); border-radius: 10px;
       padding: 10px 13px; font-weight: 800;
     }
     .gate label { font-weight: 800; }
@@ -343,6 +344,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   "public": false,
   "project": 439,
   "theme": "#913f36",
+  "accent": "#f0c9c2",
   "exams": [],
   "scheduleNote": "試験日は都道府県・受験する種類により異なります。",
   "sources": [

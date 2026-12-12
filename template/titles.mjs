@@ -17,12 +17,14 @@ const planner = "https://www.urca.or.jp/planner/";
 // project は Cloudflare Pages の番号（https://sora-lab-<番号>.pages.dev/）。
 // 438 は分割前の「消防設備士シリーズ」が使っているため、現行の16サイトには割り当てない。
 // public が true のサイトだけ、認証コードを使わず SEO ファイルを出す。
+// theme=メイン色（白文字を載せる濃色）、accent=サブ色（墨文字を載せる淡色）。資格ごとに分け、本の配色と揃える（社労士=紺×金、宅建=黒×黄。消防はシリーズ統一の赤）。
 function site(project, settings) {
   return { public: false, project, ...settings };
 }
 
 const shoboSettings = {
   theme: "#913f36",
+  accent: "#f0c9c2",
   exams: [],
   scheduleNote: "試験日は都道府県・受験する種類により異なります。",
   sources: [
@@ -42,7 +44,8 @@ export const titles = {
   takken: site(431, {
     title: "宅地建物取引士",
     examName: "宅地建物取引士資格試験",
-    theme: "#1c6255",
+    theme: "#141414",
+    accent: "#ffd400",
     fields: fields("権利関係", "宅建業法", "法令上の制限", "税・その他"),
     // 2027年度の試験日は未確認。前回の公式日程を保持する。
     exams: [{ date: "2026-10-18" }],
@@ -57,6 +60,7 @@ export const titles = {
     title: "マンション管理士",
     examName: "マンション管理士試験",
     theme: "#444b89",
+    accent: "#c7cbe8",
     fields: fields("管理に関する法令・実務", "管理組合の運営", "建物・設備", "マンション管理適正化法"),
     // 2027年度の試験日は未確認。
     exams: [{ date: "2026-11-29" }],
@@ -72,6 +76,7 @@ export const titles = {
     title: "管理業務主任者",
     examName: "管理業務主任者試験",
     theme: "#245c83",
+    accent: "#bcd9ea",
     fields: fields("管理事務・管理者事務の委託契約", "管理組合の会計", "建物・設備の維持修繕", "マンション管理適正化法", "管理事務の実施"),
     // 2027年度の試験日は未確認。
     exams: [{ date: "2026-12-06" }],
@@ -86,6 +91,7 @@ export const titles = {
     title: "マンション維持修繕技術者",
     examName: "マンション維持修繕技術者試験",
     theme: "#765134",
+    accent: "#e8d5bd",
     fields: fields("マンション概論・一般建築", "維持保全・調査診断・修繕設計", "修繕工事の施工・監理", "修繕に関わる法令"),
     // 2027年度の試験日は未確認。
     exams: [{ date: "2026-09-06" }],
@@ -98,7 +104,8 @@ export const titles = {
   sharoshi: site(435, {
     title: "社会保険労務士",
     examName: "社会保険労務士試験",
-    theme: "#723c67",
+    theme: "#1b2a4a",
+    accent: "#e3c878",
     fields: fields("労働基準法", "労働安全衛生法", "労働者災害補償保険法", "雇用保険法", "労働保険徴収法", "健康保険法", "厚生年金保険法", "国民年金法", "社会保険一般常識", "労務管理その他の労働一般常識"),
     // 2027年度の試験日は未確認。分野は出題範囲を学習用に細分化している。
     exams: [{ date: "2026-08-23" }],
@@ -112,7 +119,8 @@ export const titles = {
   gyosei: site(436, {
     title: "行政書士",
     examName: "行政書士試験",
-    theme: "#3b5474",
+    theme: "#5b3a7a",
+    accent: "#ddd0ec",
     fields: fields("憲法", "行政法", "民法", "商法・会社法", "基礎法学", "一般知識", "行政書士法等", "情報通信・個人情報保護", "文章理解"),
     // 2027年度の試験日と、2026年度の補正の有無・確定基準点は未確認。
     exams: [{ date: "2026-11-08" }],
@@ -122,7 +130,8 @@ export const titles = {
   denko: site(437, {
     title: "第二種電気工事士",
     examName: "第二種電気工事士試験",
-    theme: "#825326",
+    theme: "#9a4a12",
+    accent: "#f5d7b8",
     fields: fields("電気理論", "配電理論・配線設計", "機器・器具・材料・工具", "施工方法", "検査方法", "配線図", "保安法令", "技能"),
     // 個人のCBT予約日と技能試験日は受験者・試験地により異なる。
     exams: [
@@ -168,7 +177,8 @@ export const titles = {
   saikaihatsu: site(447, {
     title: "再開発プランナー",
     examName: "再開発プランナー試験",
-    theme: "#8c6a2f",
+    theme: "#5c6b2f",
+    accent: "#dde3c2",
     fields: fields("再開発に係る法律等", "都市計画法等関連法規", "不動産関連法規", "評価・補償", "実技（事業計画・権利変換）"),
     exams: [],
     scheduleTitle: "試験日程",

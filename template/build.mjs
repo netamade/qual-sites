@@ -177,7 +177,7 @@ const indexNowName = indexNowFilename();
 const seenProjects = new Set();
 
 for (const [slug, settings] of Object.entries(titles)) {
-  if (!/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/.test(slug) || !/^#[0-9a-f]{6}$/i.test(settings.theme)) {
+  if (!/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/.test(slug) || !/^#[0-9a-f]{6}$/i.test(settings.theme) || !/^#[0-9a-f]{6}$/i.test(settings.accent ?? "")) {
     throw new Error("Invalid slug or theme: " + slug);
   }
   if (typeof settings.public !== "boolean") throw new Error("public flag must be boolean: " + slug);
@@ -219,6 +219,7 @@ for (const [slug, settings] of Object.entries(titles)) {
     .replace("{{SEO_HEAD}}\n", () => isPublic ? seoHead(settings, pageTitle, origin) + "\n" : "")
     .replace("{{EXAM_TITLE}}", () => htmlText(config.title))
     .replace("{{THEME}}", () => config.theme)
+    .replace("{{ACCENT}}", () => config.accent)
     .replace("{{TOOL}}", () => config.tool)
     .replace("{{ENGINE}}", () => engine.trimEnd().replace("/* TITLE_CONFIG */ null",
       () => configJSON.replaceAll("<", "\\u003c")));

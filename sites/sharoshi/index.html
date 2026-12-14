@@ -4,7 +4,13 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>社会保険労務士 | 書籍連動 練習サイト</title>
+  <title>社会保険労務士の練習問題 | 無料375問</title>
+  <meta name="description" content="社会保険労務士の練習問題375問を無料で解けます。択一・一問一答に対応し、分野別の解説付きで復習できます。">
+  <link rel="canonical" href="https://sora-lab-435.pages.dev/">
+  <meta property="og:title" content="社会保険労務士の練習問題 | 無料375問">
+  <meta property="og:description" content="社会保険労務士の練習問題375問を無料で解けます。択一・一問一答に対応し、分野別の解説付きで復習できます。">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://sora-lab-435.pages.dev/">
   <!-- Google tag (gtag.js) -->
   <script async src="https://www.googletagmanager.com/gtag/js?id=G-427LYMZPY7"></script>
   <script>
@@ -266,6 +272,21 @@
           <h2 id="exam-status"></h2>
           <p id="exam-date"></p>
         </div>
+      </section>
+      <section id="field-pages" class="home-section card" aria-labelledby="field-pages-title">
+        <div class="section-head"><h2 id="field-pages-title">分野から探す</h2><p>収録375問</p></div>
+        <nav class="footer-nav" aria-label="分野のページ">
+          <a href="fields/1.html">労働基準法（53問）</a>
+          <a href="fields/2.html">労働安全衛生法（36問）</a>
+          <a href="fields/3.html">労働者災害補償保険法（42問）</a>
+          <a href="fields/4.html">雇用保険法（41問）</a>
+          <a href="fields/5.html">労働保険徴収法（39問）</a>
+          <a href="fields/6.html">健康保険法（37問）</a>
+          <a href="fields/7.html">厚生年金保険法（37問）</a>
+          <a href="fields/8.html">国民年金法（35問）</a>
+          <a href="fields/9.html">社会保険一般常識（26問）</a>
+          <a href="fields/10.html">労務管理その他の労働一般常識（29問）</a>
+        </nav>
       </section>
       <section id="practice" class="home-section card" aria-labelledby="practice-title">
         <div class="section-head"><h2 id="practice-title" tabindex="-1">練習モード</h2><p id="question-count"></p></div>
@@ -2046,12 +2067,28 @@ document.addEventListener("DOMContentLoaded", async () => {
       if (modes.get(id).field || modes.get(id).round) $("practice").scrollIntoView({ block: "start" });
     });
   }
+  // 分野ページのクエリから、その分野の練習を開く。
+  function openFieldFromQuery() {
+    let params;
+    try {
+      params = new URLSearchParams(window.location.search);
+    } catch {
+      return false;
+    }
+    const mode = params.get("mode");
+    if (mode !== "field-choice" && mode !== "field-ichi") return false;
+    const field = params.get("field") ?? "";
+    if (!/^[A-Za-z0-9-]{1,32}$/.test(field)) return false;
+    start(mode, field);
+    return active !== null;
+  }
+
   document.addEventListener("visibilitychange", () => {
     if (!document.hidden && !active) showHome();
   });
   setInterval(examSchedule, 60000);
   notice(questions.size ? "" : emptyMessage);
-  showHome();
+  if (!openFieldFromQuery()) showHome();
 });
   </script>
   <img class="pv-beacon" src="https://sq-feedback-api.sola-labo.workers.dev/v1/pv?site=qual-sharoshi" width="1" height="1" alt="" aria-hidden="true">

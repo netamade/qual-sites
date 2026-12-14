@@ -6,6 +6,20 @@ import { titles } from "./titles.mjs";
 const INDEXNOW_KEY = "fad988025e5c01a40fc13dac65866c37";
 // Amazon アソシエイトのトラッキングID。空のときは商品URLに tag を付けない。
 const AMAZON_ASSOCIATE_TAG = "koiketto-22";
+// 分野ページの import は上の titles の import から離してある。
+import {
+  buildCatalog,
+  fieldNavHtml,
+  gtagBlock,
+  injectFieldDeepLink,
+  injectFieldNav,
+  publishedProjects,
+  questionTotal,
+  renderFieldPage,
+  sharoshiSearch,
+  sitemapXml,
+  upsertSearchHead
+} from "./field-pages.mjs";
 
 const check = process.argv.includes("--check");
 const root = new URL("../", import.meta.url);
@@ -126,15 +140,6 @@ function robotsTxt(isPublic, origin) {
   return "User-agent: *\nAllow: /\n\nSitemap: " + origin + "sitemap.xml\n";
 }
 
-function sitemapXml(origin) {
-  return `<?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url>
-    <loc>${origin}</loc>
-  </url>
-</urlset>
-`;
-}
 
 // sites/<slug>/ 直下の google*.html は Search Console の確認ファイル。
 // 生成では書き換えず、再生成後も同じバイト列のまま残す。
@@ -223,8 +228,40 @@ for (const [slug, settings] of Object.entries(titles)) {
     .replace("{{TOOL}}", () => config.tool)
     .replace("{{ENGINE}}", () => engine.trimEnd().replace("/* TITLE_CONFIG */ null",
       () => configJSON.replaceAll("<", "\\u003c")));
-  const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((match) => hash(match[1]));
-  const style = html.match(/<style>([\s\S]*?)<\/style>/)[1];
+  const folder = "sites/" + slug + "/";
+  if (Object.hasOwn(publishedProjects, slug) && settings.project !== publishedProjects[slug]) {
+    throw new Error("Published project number mismatch: " + slug);
+  }
+  const examData = Object.hasOwn(publishedProjects, slug)
+    ? JSON.parse(await readFile(new URL(folder + "data.js", root), "utf8"))
+    : null;
+  const catalog = examData ? buildCatalog(slug, settings, examData) : [];
+  if (examData && catalog.length === 0) throw new Error("Published site produced no field pages: " + slug);
+  let pageHtml = html;
+  let fieldCss = "";
+  const fieldPages = [];
+  if (catalog.length) {
+    const nav = fieldNavHtml(catalog);
+    pageHtml = injectFieldDeepLink(injectFieldNav(pageHtml, nav));
+    const gtag = gtagBlock(layout);
+    for (const field of catalog) {
+      const page = renderFieldPage({
+        origin, examTitle: settings.title, theme: settings.theme, accent: settings.accent, field, gtag
+      });
+      fieldPages.push(page);
+      fieldCss = page.css;
+    }
+  }
+  if (slug === "sharoshi") {
+    const total = questionTotal(slug, examData, catalog);
+    if (total > 0) {
+      const allExplained = catalog.length > 0 && catalog.every((field) => field.explained === field.count);
+      const search = sharoshiSearch(total, allExplained);
+      pageHtml = upsertSearchHead(pageHtml, search.title, search.description, origin);
+    }
+  }
+  const scripts = [...pageHtml.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((match) => hash(match[1]));
+  const style = pageHtml.match(/<style>([\s\S]*?)<\/style>/)[1];
   const headers = [
     "/*",
     "  X-Content-Type-Options: nosniff",
@@ -243,21 +280,47 @@ for (const [slug, settings] of Object.entries(titles)) {
     "  Content-Type: application/json; charset=utf-8",
     ""
   ].join("\n");
+  let headerText = headers;
+  if (fieldCss) {
+    const extra = hash(fieldCss);
+    const token = "style-src " + hash(style);
+    if (!headerText.includes(token)) throw new Error("CSP style-src missing: " + slug);
+    headerText = headerText.replace(token, token + " " + extra);
+    const fieldScripts = [...fieldPages[0].html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((match) => hash(match[1]));
+    for (const item of fieldScripts) {
+      if (!scripts.includes(item)) throw new Error("Field page script is outside CSP: " + slug);
+    }
+    const fieldStyleInner = fieldPages[0].html.match(/<style>([\s\S]*?)<\/style>/)[1];
+    if (hash(fieldStyleInner) !== extra) throw new Error("Field style hash mismatch: " + slug);
+  }
   const data = JSON.stringify({
     _generatedBy: emptyDataMarker,
     sets: [],
     questions: [],
     config: { bookName: config.bookName, bookStatus: config.bookStatus }
   }, null, 2) + "\n";
-  const folder = "sites/" + slug + "/";
   const restoreGoogle = await snapshotGoogleFiles(folder);
+  const fieldPaths = fieldPages.map((page) => page.path);
+  let fieldNames = [];
+  try {
+    fieldNames = await readdir(new URL(folder + "fields/", root));
+  } catch (error) {
+    if (error.code !== "ENOENT") throw error;
+  }
+  const expectedFieldNames = new Set(fieldPaths.map((path) => path.slice("fields/".length)));
   const jobs = [
-    emit(folder + "index.html", html),
-    emit(folder + "_headers", headers),
+    emit(folder + "index.html", pageHtml),
+    emit(folder + "_headers", headerText),
     emit(folder + "data.js", data, true),
     emit(folder + "robots.txt", robotsTxt(isPublic, origin))
   ];
-  if (isPublic) jobs.push(emit(folder + "sitemap.xml", sitemapXml(origin)));
+  for (const name of fieldNames) {
+    if (name.endsWith(".html") && !expectedFieldNames.has(name)) {
+      jobs.push(removeGenerated(folder + "fields/" + name));
+    }
+  }
+  for (const page of fieldPages) jobs.push(emit(folder + page.path, page.html));
+  if (isPublic || fieldPaths.length) jobs.push(emit(folder + "sitemap.xml", sitemapXml(origin, fieldPaths)));
   else jobs.push(removeGenerated(folder + "sitemap.xml"));
   if (indexNowName) jobs.push(emit(folder + indexNowName, INDEXNOW_KEY));
   await Promise.all(jobs);

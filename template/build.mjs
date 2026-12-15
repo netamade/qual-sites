@@ -1,5 +1,7 @@
 import { createHash } from "node:crypto";
 import { mkdir, readdir, readFile, unlink, writeFile } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
+import { assertSiteCovers } from "./cover-guard.mjs";
 import { titles } from "./titles.mjs";
 
 // IndexNow のキー。発注側が指定した文字列を入れる。空のときはキーファイルを出さない。
@@ -180,6 +182,11 @@ async function snapshotGoogleFiles(folder) {
 
 const indexNowName = indexNowFilename();
 const seenProjects = new Set();
+const repoRoot = fileURLToPath(root);
+
+for (const [slug, settings] of Object.entries(titles)) {
+  await assertSiteCovers(repoRoot, slug, settings.amazonLinks);
+}
 
 for (const [slug, settings] of Object.entries(titles)) {
   if (!/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/.test(slug) || !/^#[0-9a-f]{6}$/i.test(settings.theme) || !/^#[0-9a-f]{6}$/i.test(settings.accent ?? "")) {

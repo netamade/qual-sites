@@ -4,6 +4,11 @@ function fields(...names) {
   return names.map((name, index) => ({ id: index + 1, name }));
 }
 
+// 問題データの field が "f1"〜"fN" 形式のタイトル用（データ側の値と一致させる）。
+function fFields(...names) {
+  return names.map((name, index) => ({ id: "f" + (index + 1), name }));
+}
+
 const retio = "https://www.retio.or.jp/exam/";
 const mankan = "https://www.mankan.org/";
 const kanrikyo = "https://www.kanrikyo.or.jp/";
@@ -88,11 +93,21 @@ export const titles = {
     ]
   }),
   ishuu: site(434, {
+    public: true,
     title: "マンション維持修繕技術者",
     examName: "マンション維持修繕技術者試験",
     theme: "#765134",
     accent: "#e8d5bd",
-    fields: fields("マンション概論・一般建築", "維持保全・調査診断・修繕設計", "修繕工事の施工・監理", "修繕に関わる法令"),
+    // 問題データの field は f1〜f9。件数は D1 実データと突合済み（2026-12-06、合計1,014問）。
+    fields: fFields("マンションの劣化の概要", "調査診断と判定手法", "修繕設計業務", "修繕工事の施工監理手法", "マンション設備の基礎知識", "設備調査診断と判定手法", "設備修繕設計業務", "設備工事の施工監理手法", "マンション修繕に関わる法律等の知識"),
+    bookName: "マンション維持修繕技術者 過去問題集 厳選: 令和9年度版",
+    // 発刊済み。未発刊の定型文は出さない。
+    bookStatus: "書籍は発刊済みです",
+    // 両形式とも商品リンクの tag は build.mjs が付ける。表紙はサイト内画像（紙版も同じ表紙デザイン）。
+    amazonLinks: [
+      { label: "Amazonで Kindle版を見る（¥1,250）", url: "https://www.amazon.co.jp/dp/B0HTK9MX34", cover: "book-cover.jpg" },
+      { label: "Amazonで 紙版を見る（税込¥3,850）", url: "https://www.amazon.co.jp/dp/B0HV1LSFSY", cover: "book-cover.jpg" }
+    ],
     // 2027年度の試験日は未確認。
     exams: [{ date: "2026-09-06" }],
     passLine: "2026年度実績　択一60/90点以上、記述3/10点以上、総得点68/100点以上",
@@ -102,10 +117,18 @@ export const titles = {
     ]
   }),
   sharoshi: site(435, {
+    public: true,
     title: "社会保険労務士",
     examName: "社会保険労務士試験",
     theme: "#1b2a4a",
     accent: "#e3c878",
+    bookName: "社会保険労務士 頻出論点集中攻略 オリジナル予想問題集 全375問",
+    // 発刊済み。未発刊の定型文は出さない。
+    bookStatus: "書籍は発刊済みです",
+    // 商品リンクの tag は build.mjs が付ける。表紙はサイト内画像。
+    amazonLinks: [
+      { label: "Amazonで Kindle版を見る（¥1,650）", url: "https://www.amazon.co.jp/dp/B0HVWSC77D", cover: "book-cover.jpg" }
+    ],
     fields: fields("労働基準法", "労働安全衛生法", "労働者災害補償保険法", "雇用保険法", "労働保険徴収法", "健康保険法", "厚生年金保険法", "国民年金法", "社会保険一般常識", "労務管理その他の労働一般常識"),
     // 2027年度の試験日は未確認。分野は出題範囲を学習用に細分化している。
     exams: [{ date: "2026-08-23" }],
@@ -190,4 +213,22 @@ export const titles = {
       ["Q&A", planner + "faq.html"]
     ]
   })
+};
+
+// 検索結果の <title> と description。ページ内の見出し・分野・書籍リンク・public には渡さない。
+// description があるサイトは public でなくても meta description / canonical / OGP を出す。
+// 問題数は data.js と本番で確認した（shobo-4 は 667、ishuu は 1,014、sharoshi は 375）。
+export const seoCopy = {
+  "shobo-4": {
+    pageTitle: "消防設備士 第4類の過去問・練習問題 | 無料667問",
+    description: "消防設備士 第4類の過去問・練習問題667問を無料で解けます。択一・一問一答に対応し、分野別の解説付きで復習できます。"
+  },
+  ishuu: {
+    pageTitle: "マンション維持修繕技術者の過去問題・練習問題 | 無料1,014問",
+    description: "マンション維持修繕技術者の過去問題・練習問題1,014問を無料で解けます。択一・一問一答に対応し、分野別の解説付きで復習できます。"
+  },
+  sharoshi: {
+    pageTitle: "社会保険労務士（社労士）の練習問題 | 無料375問",
+    description: "社会保険労務士（社労士）試験の頻出論点・オリジナル予想問題375問を無料で解けます。5肢択一・一問一答に対応し、全問解説・根拠条文付きで復習できます。"
+  }
 };

@@ -1,6 +1,8 @@
 import { createHash } from "node:crypto";
 import { mkdir, readdir, readFile, unlink, writeFile } from "node:fs/promises";
-import { titles } from "./titles.mjs";
+import { fileURLToPath } from "node:url";
+import { assertSiteCovers } from "./cover-guard.mjs";
+import { seoCopy, titles } from "./titles.mjs";
 
 // IndexNow のキー。発注側が指定した文字列を入れる。空のときはキーファイルを出さない。
 const INDEXNOW_KEY = "fad988025e5c01a40fc13dac65866c37";
@@ -26,7 +28,6 @@ const root = new URL("../", import.meta.url);
 const source = async (file) => (await readFile(new URL(file, import.meta.url), "utf8")).replace(/\r\n/g, "\n");
 const [layout, engine] = await Promise.all([source("index.html"), source("engine.js")]);
 const emptyDataMarker = "qual-sites-empty-v1";
-const legacyEmptyData = /^\/\/ Generated empty data by node template\/build\.mjs\nwindow\.EXAM_DATA = ([\s\S]+);\n$/;
 const htmlText = (value) => value.replace(/[&<>]/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[char]));
 const htmlAttr = (value) => htmlText(value).replaceAll("\"", "&quot;");
 const hash = (value) => "'sha256-" + createHash("sha256").update(value).digest("base64") + "'";
@@ -42,18 +43,8 @@ async function emit(file, expected, preserveData = false) {
   }
   if (existing === expected) return;
   if (preserveData && existing != null) {
-    // 問題を投入済みの data.js は、空データ生成の対象から外す。
-    const legacy = legacyEmptyData.exec(existing);
-    let value;
-    try {
-      value = JSON.parse(legacy ? legacy[1] : existing);
-    } catch {
-      // 手書きのファイルは生成処理では書き換えない。
-      return;
-    }
-    if ((!legacy && value?._generatedBy !== emptyDataMarker) ||
-        !Array.isArray(value?.sets) || value.sets.length ||
-        !Array.isArray(value.questions) || value.questions.length) return;
+    // 既存の data.js は空のガワでも書き換えない。問題データの正本は API 生成分。
+    return;
   }
   if (check) {
     failed = true;
@@ -123,8 +114,11 @@ function siteOrigin(project) {
   return "https://sora-lab-" + project + ".pages.dev/";
 }
 
-function seoHead(settings, pageTitle, origin) {
-  const description = settings.title + "の書籍連動練習サイトです。書籍と同じ問題で、択一と一問一答の練習ができます。";
+function defaultDescription(examTitle) {
+  return examTitle + "の書籍連動練習サイトです。書籍と同じ問題で、択一と一問一答の練習ができます。";
+}
+
+function seoHead(pageTitle, description, origin) {
   return [
     `<meta name="description" content="${htmlAttr(description)}">`,
     `<link rel="canonical" href="${htmlAttr(origin)}">`,
@@ -133,6 +127,22 @@ function seoHead(settings, pageTitle, origin) {
     `<meta property="og:type" content="website">`,
     `<meta property="og:url" content="${htmlAttr(origin)}">`
   ].map((line) => "  " + line).join("\n");
+}
+
+// seoCopy があるサイトだけ title と description を置き換える。
+// description を置いたサイトは、public でなくても meta / canonical / OGP を出す。
+function resolveSearch(slug, pageTitle, examTitle, isPublic) {
+  const custom = seoCopy[slug];
+  if (!custom) {
+    return { title: pageTitle, description: defaultDescription(examTitle), emit: isPublic };
+  }
+  if (typeof custom.pageTitle !== "string" || custom.pageTitle.trim() === "") {
+    throw new Error("seoCopy.pageTitle is required: " + slug);
+  }
+  if (typeof custom.description !== "string" || custom.description.trim() === "") {
+    throw new Error("seoCopy.description is required: " + slug);
+  }
+  return { title: custom.pageTitle, description: custom.description, emit: true };
 }
 
 function robotsTxt(isPublic, origin) {
@@ -180,6 +190,15 @@ async function snapshotGoogleFiles(folder) {
 
 const indexNowName = indexNowFilename();
 const seenProjects = new Set();
+const repoRoot = fileURLToPath(root);
+
+for (const slug of Object.keys(seoCopy)) {
+  if (!titles[slug]) throw new Error("seoCopy slug is not a site: " + slug);
+}
+
+for (const [slug, settings] of Object.entries(titles)) {
+  await assertSiteCovers(repoRoot, slug, settings.amazonLinks);
+}
 
 for (const [slug, settings] of Object.entries(titles)) {
   if (!/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/.test(slug) || !/^#[0-9a-f]{6}$/i.test(settings.theme) || !/^#[0-9a-f]{6}$/i.test(settings.accent ?? "")) {
@@ -205,6 +224,24 @@ for (const [slug, settings] of Object.entries(titles)) {
   } else {
     delete config.amazonUrl;
   }
+  if (Array.isArray(config.amazonLinks) && config.amazonLinks.length) {
+    config.amazonLinks = config.amazonLinks.map((link) => {
+      const normalized = {
+        label: String(link?.label ?? "").trim(),
+        url: amazonHref(String(link?.url ?? ""))
+      };
+      if (typeof link?.cover === "string" && link.cover.trim()) {
+        normalized.cover = normalizeCover(link.cover.trim());
+      }
+      return normalized;
+    });
+  } else {
+    delete config.amazonLinks;
+  }
+  if (typeof settings.bookName === "string" && settings.bookName.trim()) {
+    config.bookName = settings.bookName.trim();
+    config.bookNamePinned = true;
+  }
   if (typeof settings.bookStatus === "string" && settings.bookStatus.trim()) {
     config.bookStatus = settings.bookStatus.trim();
     config.bookStatusPinned = true;
@@ -214,14 +251,24 @@ for (const [slug, settings] of Object.entries(titles)) {
   } else {
     delete config.bookCover;
   }
-  const coverOrigin = typeof config.bookCover === "string" && config.bookCover.startsWith("https://")
-    ? new URL(config.bookCover).origin
-    : "";
+  const coverOrigins = new Set();
+  if (typeof config.bookCover === "string" && config.bookCover.startsWith("https://")) {
+    coverOrigins.add(new URL(config.bookCover).origin);
+  }
+  if (Array.isArray(config.amazonLinks)) {
+    for (const link of config.amazonLinks) {
+      if (typeof link.cover === "string" && link.cover.startsWith("https://")) {
+        coverOrigins.add(new URL(link.cover).origin);
+      }
+    }
+  }
+  const coverOrigin = [...coverOrigins].join(" ");
   const pageTitle = config.title + " | 書籍連動 練習サイト";
+  const search = resolveSearch(slug, pageTitle, config.title, isPublic);
   const configJSON = JSON.stringify(config, null, 2);
   const html = layout
-    .replace("{{PAGE_TITLE}}", () => htmlText(pageTitle))
-    .replace("{{SEO_HEAD}}\n", () => isPublic ? seoHead(settings, pageTitle, origin) + "\n" : "")
+    .replace("{{PAGE_TITLE}}", () => htmlText(search.title))
+    .replace("{{SEO_HEAD}}\n", () => search.emit ? seoHead(search.title, search.description, origin) + "\n" : "")
     .replace("{{EXAM_TITLE}}", () => htmlText(config.title))
     .replace("{{THEME}}", () => config.theme)
     .replace("{{ACCENT}}", () => config.accent)
@@ -252,12 +299,13 @@ for (const [slug, settings] of Object.entries(titles)) {
       fieldCss = page.css;
     }
   }
-  if (slug === "sharoshi") {
+  // seoCopy があるときは、その文面を正とする。無いときだけ件数から検索文を組む。
+  if (slug === "sharoshi" && !seoCopy.sharoshi) {
     const total = questionTotal(slug, examData, catalog);
     if (total > 0) {
       const allExplained = catalog.length > 0 && catalog.every((field) => field.explained === field.count);
-      const search = sharoshiSearch(total, allExplained);
-      pageHtml = upsertSearchHead(pageHtml, search.title, search.description, origin);
+      const generated = sharoshiSearch(total, allExplained);
+      pageHtml = upsertSearchHead(pageHtml, generated.title, generated.description, origin);
     }
   }
   const scripts = [...pageHtml.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((match) => hash(match[1]));

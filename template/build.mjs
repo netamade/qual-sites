@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { mkdir, readdir, readFile, unlink, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { assertSiteCovers } from "./cover-guard.mjs";
+import { assertChoiceCounts } from "./choices-guard.mjs";
 import { seoCopy, titles } from "./titles.mjs";
 
 // IndexNow のキー。発注側が指定した文字列を入れる。空のときはキーファイルを出さない。
@@ -198,6 +199,7 @@ for (const slug of Object.keys(seoCopy)) {
 
 for (const [slug, settings] of Object.entries(titles)) {
   await assertSiteCovers(repoRoot, slug, settings.amazonLinks);
+  await assertChoiceCounts(repoRoot, slug, settings.choiceCount);
 }
 
 for (const [slug, settings] of Object.entries(titles)) {
@@ -219,6 +221,8 @@ for (const [slug, settings] of Object.entries(titles)) {
     ...settings,
     tool: "qual-" + slug
   };
+  // choiceCount はビルド時ガード専用の設定で、公開ページには出さない。
+  delete config.choiceCount;
   if (typeof config.amazonUrl === "string" && config.amazonUrl !== "") {
     config.amazonUrl = amazonHref(config.amazonUrl);
   } else {

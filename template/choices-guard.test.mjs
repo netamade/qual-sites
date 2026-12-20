@@ -49,3 +49,39 @@ test("missing data.js passes", async () => {
     await rm(root, { recursive: true, force: true });
   }
 });
+
+test("missing choiceCount fails instead of skipping verification", async () => {
+  const root = await fixture([{ id: "Q1", options: ["a", "b", "c", "d"] }]);
+  try {
+    await assert.rejects(
+      () => assertChoiceCounts(root, "gyosei", undefined),
+      /gyosei: choiceCount is not set/
+    );
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("unparseable data.js fails instead of skipping verification", async () => {
+  const root = await mkdtemp(path.join(tmpdir(), "choices-guard-"));
+  const site = path.join(root, "sites", "gyosei");
+  await mkdir(site, { recursive: true });
+  await writeFile(path.join(site, "data.js"), "window.EXAM_DATA = {};");
+  try {
+    await assert.rejects(
+      () => assertChoiceCounts(root, "gyosei", 5),
+      /gyosei: data\.js is not valid JSON/
+    );
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("every site in titles.mjs has a choiceCount", async () => {
+  const { titles } = await import("./titles.mjs");
+  const missing = Object.entries(titles)
+    .filter(([, settings]) => !Number.isInteger(settings.choiceCount))
+    .map(([slug]) => slug);
+  assert.deepEqual(missing, []);
+  assert.equal(Object.keys(titles).length, 16);
+});

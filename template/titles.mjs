@@ -28,6 +28,7 @@ function site(project, settings) {
 }
 
 const shoboSettings = {
+  choiceCount: 4,
   theme: "#913f36",
   accent: "#f0c9c2",
   exams: [],
@@ -98,6 +99,7 @@ export const titles = {
     examName: "マンション維持修繕技術者試験",
     theme: "#765134",
     accent: "#e8d5bd",
+    choiceCount: 4,
     // 問題データの field は f1〜f9。件数は D1 実データと突合済み（2026-12-06、合計1,014問）。
     fields: fFields("マンションの劣化の概要", "調査診断と判定手法", "修繕設計業務", "修繕工事の施工監理手法", "マンション設備の基礎知識", "設備調査診断と判定手法", "設備修繕設計業務", "設備工事の施工監理手法", "マンション修繕に関わる法律等の知識"),
     bookName: "マンション維持修繕技術者 過去問題集 厳選: 令和9年度版",
@@ -122,6 +124,7 @@ export const titles = {
     examName: "社会保険労務士試験",
     theme: "#1b2a4a",
     accent: "#e3c878",
+    choiceCount: 5,
     bookName: "社会保険労務士 頻出論点集中攻略 オリジナル予想問題集 全375問",
     // 発刊済み。未発刊の定型文は出さない。
     bookStatus: "書籍は発刊済みです",
@@ -140,10 +143,17 @@ export const titles = {
     ]
   }),
   gyosei: site(436, {
+    public: true,
     title: "行政書士",
     examName: "行政書士試験",
     theme: "#5b3a7a",
     accent: "#ddd0ec",
+    choiceCount: 5,
+    bookName: "行政書士 頻出論点集中攻略 オリジナル予想問題集 全400問",
+    bookStatus: "書籍は発刊済みです",
+    amazonLinks: [
+      { label: "Amazonで Kindle版を見る（¥1,980）", url: "https://www.amazon.co.jp/dp/B0HWZN4CK5", cover: "book-cover.jpg" }
+    ],
     fields: fields("憲法", "行政法", "民法", "商法・会社法", "基礎法学", "一般知識", "行政書士法等", "情報通信・個人情報保護", "文章理解"),
     // 2027年度の試験日と、2026年度の補正の有無・確定基準点は未確認。
     exams: [{ date: "2026-11-08" }],
@@ -230,5 +240,9 @@ export const seoCopy = {
   sharoshi: {
     pageTitle: "社会保険労務士（社労士）の練習問題 | 無料375問",
     description: "社会保険労務士（社労士）試験の頻出論点・オリジナル予想問題375問を無料で解けます。5肢択一・一問一答に対応し、全問解説・根拠条文付きで復習できます。"
+  },
+  gyosei: {
+    pageTitle: "行政書士の練習問題 | 無料215問",
+    description: "行政書士試験の頻出論点・オリジナル予想問題215問を無料で解けます。5肢択一・一問一答に対応し、全問解説・根拠条文付きで復習できます。"
   }
 };

@@ -49,6 +49,7 @@ const shoboNumberedSettings = {
 export const titles = {
   takken: site(431, {
     title: "宅地建物取引士",
+    choiceCount: 4,
     examName: "宅地建物取引士資格試験",
     theme: "#141414",
     accent: "#ffd400",
@@ -64,6 +65,7 @@ export const titles = {
   }),
   kanrishi: site(432, {
     title: "マンション管理士",
+    choiceCount: 4,
     examName: "マンション管理士試験",
     theme: "#444b89",
     accent: "#c7cbe8",
@@ -80,6 +82,7 @@ export const titles = {
   }),
   shunin: site(433, {
     title: "管理業務主任者",
+    choiceCount: 4,
     examName: "管理業務主任者試験",
     theme: "#245c83",
     accent: "#bcd9ea",
@@ -162,6 +165,7 @@ export const titles = {
   }),
   denko: site(437, {
     title: "第二種電気工事士",
+    choiceCount: 4,
     examName: "第二種電気工事士試験",
     theme: "#9a4a12",
     accent: "#f5d7b8",
@@ -209,6 +213,7 @@ export const titles = {
   ])),
   saikaihatsu: site(447, {
     title: "再開発プランナー",
+    choiceCount: 4,
     examName: "再開発プランナー試験",
     theme: "#5c6b2f",
     accent: "#dde3c2",

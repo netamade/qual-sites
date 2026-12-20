@@ -3,7 +3,8 @@
 export const publishedProjects = {
   "shobo-4": 443,
   ishuu: 434,
-  sharoshi: 435
+  sharoshi: 435,
+  gyosei: 436
 };
 
 // sites/sharoshi/data.js は空のガワのままにする。

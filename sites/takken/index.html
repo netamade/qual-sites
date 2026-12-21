@@ -4,7 +4,13 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>宅地建物取引士 | 書籍連動 練習サイト</title>
+  <title>宅建（宅地建物取引士）の練習問題 | 無料399問</title>
+  <meta name="description" content="宅建（宅地建物取引士）試験の頻出論点・オリジナル予想問題399問を無料で解けます。択一・一問一答に対応し、全問解説・根拠条文付きで復習できます。">
+  <link rel="canonical" href="https://sora-lab-431.pages.dev/">
+  <meta property="og:title" content="宅建（宅地建物取引士）の練習問題 | 無料399問">
+  <meta property="og:description" content="宅建（宅地建物取引士）試験の頻出論点・オリジナル予想問題399問を無料で解けます。択一・一問一答に対応し、全問解説・根拠条文付きで復習できます。">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://sora-lab-431.pages.dev/">
   <!-- Google tag (gtag.js) -->
   <script async src="https://www.googletagmanager.com/gtag/js?id=G-427LYMZPY7"></script>
   <script>
@@ -315,6 +321,15 @@
           <p id="exam-date"></p>
         </div>
       </section>
+      <section id="field-pages" class="home-section card" aria-labelledby="field-pages-title">
+        <div class="section-head"><h2 id="field-pages-title">分野から探す</h2><p>収録399問</p></div>
+        <nav class="footer-nav" aria-label="分野のページ">
+          <a href="fields/1.html">権利関係（81問）</a>
+          <a href="fields/2.html">宅建業法（126問）</a>
+          <a href="fields/3.html">法令上の制限（109問）</a>
+          <a href="fields/4.html">税・その他（83問）</a>
+        </nav>
+      </section>
       <section id="practice" class="home-section card" aria-labelledby="practice-title">
         <div class="section-head"><h2 id="practice-title" tabindex="-1">練習モード</h2><p id="question-count"></p></div>
         <div class="mode-grid" id="modes"></div>
@@ -401,7 +416,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   "bookName": "宅地建物取引士 オリジナル問題集",
   "bookStatus": "書籍は発刊準備中",
   "storagePrefix": "book:takken:",
-  "public": false,
+  "public": true,
   "project": 431,
   "title": "宅地建物取引士",
   "examName": "宅地建物取引士資格試験",
@@ -2397,12 +2412,28 @@ document.addEventListener("DOMContentLoaded", async () => {
       if (modes.get(id).field || modes.get(id).round) $("practice").scrollIntoView({ block: "start" });
     });
   }
+  // 分野ページのクエリから、その分野の練習を開く。
+  function openFieldFromQuery() {
+    let params;
+    try {
+      params = new URLSearchParams(window.location.search);
+    } catch {
+      return false;
+    }
+    const mode = params.get("mode");
+    if (mode !== "field-choice" && mode !== "field-ichi") return false;
+    const field = params.get("field") ?? "";
+    if (!/^[A-Za-z0-9-]{1,32}$/.test(field)) return false;
+    start(mode, field);
+    return active !== null;
+  }
+
   document.addEventListener("visibilitychange", () => {
     if (!document.hidden && !active) showHome();
   });
   setInterval(examSchedule, 60000);
   notice(questions.size ? "" : emptyMessage);
-  if (!openSavedAside()) showHome();
+  if (!openFieldFromQuery() && !openSavedAside()) showHome();
 });
   </script>
   <img class="pv-beacon" src="https://sq-feedback-api.sola-labo.workers.dev/v1/pv?site=qual-takken" width="1" height="1" alt="" aria-hidden="true">

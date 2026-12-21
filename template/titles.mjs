@@ -48,6 +48,7 @@ const shoboNumberedSettings = {
 
 export const titles = {
   takken: site(431, {
+    public: true,
     title: "宅地建物取引士",
     choiceCount: 4,
     examName: "宅地建物取引士資格試験",
@@ -249,5 +250,9 @@ export const seoCopy = {
   gyosei: {
     pageTitle: "行政書士の練習問題 | 無料215問",
     description: "行政書士試験の頻出論点・オリジナル予想問題215問を無料で解けます。5肢択一・一問一答に対応し、全問解説・根拠条文付きで復習できます。"
+  },
+  takken: {
+    pageTitle: "宅建（宅地建物取引士）の練習問題 | 無料399問",
+    description: "宅建（宅地建物取引士）試験の頻出論点・オリジナル予想問題399問を無料で解けます。択一・一問一答に対応し、全問解説・根拠条文付きで復習できます。"
   }
 };

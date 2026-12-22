@@ -134,7 +134,8 @@ export const titles = {
     bookStatus: "書籍は発刊済みです",
     // 商品リンクの tag は build.mjs が付ける。表紙はサイト内画像。
     amazonLinks: [
-      { label: "Amazonで Kindle版を見る（¥1,650）", url: "https://www.amazon.co.jp/dp/B0HVWSC77D", cover: "book-cover.jpg" }
+      { label: "Amazonで Kindle版を見る（¥1,650）", url: "https://www.amazon.co.jp/dp/B0HVWSC77D", cover: "book-cover.jpg" },
+      { label: "Amazonで 紙版を見る（税込¥4,400）", url: "https://www.amazon.co.jp/dp/B0HVY2NNX2", cover: "book-cover.jpg" }
     ],
     fields: fields("労働基準法", "労働安全衛生法", "労働者災害補償保険法", "雇用保険法", "労働保険徴収法", "健康保険法", "厚生年金保険法", "国民年金法", "社会保険一般常識", "労務管理その他の労働一般常識"),
     // 2027年度の試験日は未確認。分野は出題範囲を学習用に細分化している。
@@ -156,7 +157,8 @@ export const titles = {
     bookName: "行政書士 頻出論点集中攻略 オリジナル予想問題集 全400問",
     bookStatus: "書籍は発刊済みです",
     amazonLinks: [
-      { label: "Amazonで Kindle版を見る（¥1,980）", url: "https://www.amazon.co.jp/dp/B0HWZN4CK5", cover: "book-cover.jpg" }
+      { label: "Amazonで Kindle版を見る（¥1,980）", url: "https://www.amazon.co.jp/dp/B0HWZN4CK5", cover: "book-cover.jpg" },
+      { label: "Amazonで 紙版を見る（税込¥4,620）", url: "https://www.amazon.co.jp/dp/B0HX1BJCNQ", cover: "book-cover.jpg" }
     ],
     fields: fields("憲法", "行政法", "民法", "商法・会社法", "基礎法学", "一般知識", "行政書士法等", "情報通信・個人情報保護", "文章理解"),
     // 2027年度の試験日と、2026年度の補正の有無・確定基準点は未確認。
@@ -204,7 +206,11 @@ export const titles = {
       examName: `消防設備士試験（第${number}類）`,
       ...(number === 4 ? {
         public: true,
-        amazonUrl: "https://www.amazon.co.jp/dp/9798148142973",
+        // 両形式とも商品リンクの tag は build.mjs が付ける。表紙は Amazon 商品画像（bookCover）。
+        amazonLinks: [
+          { label: "Amazonで Kindle版を見る（¥1,250）", url: "https://www.amazon.co.jp/dp/B0HTKFXXWR" },
+          { label: "Amazonで 紙版を見る（税込¥4,048）", url: "https://www.amazon.co.jp/dp/B0HTR5TPJW" }
+        ],
         // 発刊済み。修正版の出版中なので、未発刊の定型文は出さない。
         bookStatus: "書籍は発刊済みです（修正出版中）",
         // Amazon 商品画像。商品リンクの tag は build.mjs が amazonUrl に付ける。
